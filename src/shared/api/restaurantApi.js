@@ -71,6 +71,11 @@ export const restaurantApi = {
   getOneLinkStats: () => apiRequest('/restaurant/one-link/stats'),
   listEnquiries: () => apiRequest('/restaurant/enquiries'),
   listPosStaff: () => apiRequest('/restaurant/pos-staff'),
+  getPosStaffUser: (id) => apiRequest(`/restaurant/pos-staff/${encodeURIComponent(id)}`),
+  createPosStaff: (payload) => apiRequest('/restaurant/pos-staff', { method: 'POST', body: payload }),
+  updatePosStaff: (id, payload) =>
+    apiRequest(`/restaurant/pos-staff/${encodeURIComponent(id)}`, { method: 'PATCH', body: payload }),
+  deletePosStaff: (id) => apiRequest(`/restaurant/pos-staff/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   getPosOrderMenu: (table) =>
     apiRequest(`/restaurant/pos-order-menu?table=${encodeURIComponent(table)}`),
   createPosOrder: (payload) => apiRequest('/restaurant/pos-orders', { method: 'POST', body: payload }),

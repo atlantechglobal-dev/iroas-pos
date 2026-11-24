@@ -4169,3 +4169,13 @@
   font-size: 14px;
   line-height: 1.45;
 }
+
+.gs-pay-qr .gs-upi-qr {
+  margin-top: 12px;
+}
+
+.gs-pay-qr .gs-upi-id,
+.gs-pay-qr .gs-muted {
+  display: block;
+  margin-top: 8px;
+}

@@ -94,15 +94,17 @@
 
   .dashboard-shell:not(.platform-admin-page) .staff-list li {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: 40px minmax(0, 1fr);
     align-items: center;
     column-gap: 12px;
+    row-gap: 10px;
   }
 
   .dashboard-shell:not(.platform-admin-page) .staff-main {
     min-width: 0;
   }
 
+  .dashboard-shell:not(.platform-admin-page) .staff-main strong,
   .dashboard-shell:not(.platform-admin-page) .staff-main p {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -114,10 +116,23 @@
     display: none;
   }
 
+  .dashboard-shell:not(.platform-admin-page) .staff-actions {
+    grid-column: 1 / -1;
+    margin-left: 52px;
+    justify-content: flex-start;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .pos-staff-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
   .dashboard-shell:not(.platform-admin-page) .pos-staff-tools .directory-search {
-    flex: 1 1 180px;
+    grid-column: 1 / -1;
+    flex: none;
     min-width: 0;
-    width: auto;
+    width: 100%;
   }
 
   .dashboard-shell:not(.platform-admin-page) .field-grid,

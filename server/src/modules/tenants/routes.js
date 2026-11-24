@@ -61,7 +61,7 @@ import { placeOnce } from '../../integrations/ury/staffOrderGuard.js'
 import { getPosProfileOverlay, syncProfileToPos } from '../../integrations/ury/uryProfileSync.js'
 import { cancelUryInvoice, getUryInvoiceBill, listUryCustomers, listUryOrders, payUryInvoice, printUryInvoice } from '../../integrations/ury/uryOrders.js'
 import { attachKitchenProgress, setKitchenStep } from '../../integrations/ury/uryKitchenFlow.js'
-import { listUryStaff } from '../../integrations/ury/uryStaff.js'
+import { StaffEditError, createUryStaffUser, deleteUryStaffUser, getUryStaffUser, listUryStaff, updateUryStaffUser } from '../../integrations/ury/uryStaff.js'
 import {
   OrderingError,
   findOrCreateUryCustomer,
@@ -1426,6 +1426,17 @@ router.get('/pos-customers', async (req, res) => {
   }
 })
 
+function sendStaffError(res, err, restaurantId, label) {
+  if (err instanceof StaffEditError) {
+    return res.status(err.status).json({ success: false, code: err.code, error: err.message })
+  }
+  return sendPosError(res, err, {
+    label,
+    restaurantId,
+    unavailableMessage: 'Staff service is temporarily unavailable. Please try again.',
+  })
+}
+
 router.get('/pos-staff', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
@@ -1434,11 +1445,55 @@ router.get('/pos-staff', async (req, res) => {
     const data = await listUryStaff(tenant)
     res.json({ success: true, data })
   } catch (err) {
-    sendPosError(res, err, {
-      label: 'pos-staff',
-      restaurantId: restaurant.id,
-      unavailableMessage: 'Staff service is temporarily unavailable. Please try again.',
-    })
+    sendStaffError(res, err, restaurant.id, 'pos-staff')
+  }
+})
+
+router.get('/pos-staff/:id', async (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    const tenant = await resolveUryTenant(restaurant.id)
+    const data = await getUryStaffUser(tenant, req.params.id)
+    res.json({ success: true, data })
+  } catch (err) {
+    sendStaffError(res, err, restaurant.id, 'pos-staff:get')
+  }
+})
+
+router.post('/pos-staff', async (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    const tenant = await resolveUryTenant(restaurant.id)
+    const data = await createUryStaffUser(tenant, req.body || {})
+    res.status(201).json({ success: true, data })
+  } catch (err) {
+    sendStaffError(res, err, restaurant.id, 'pos-staff:create')
+  }
+})
+
+router.delete('/pos-staff/:id', async (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    const tenant = await resolveUryTenant(restaurant.id)
+    const data = await deleteUryStaffUser(tenant, req.params.id)
+    res.json({ success: true, data })
+  } catch (err) {
+    sendStaffError(res, err, restaurant.id, 'pos-staff:delete')
+  }
+})
+
+router.patch('/pos-staff/:id', async (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    const tenant = await resolveUryTenant(restaurant.id)
+    const data = await updateUryStaffUser(tenant, req.params.id, req.body || {})
+    res.json({ success: true, data })
+  } catch (err) {
+    sendStaffError(res, err, restaurant.id, 'pos-staff:update')
   }
 })
 

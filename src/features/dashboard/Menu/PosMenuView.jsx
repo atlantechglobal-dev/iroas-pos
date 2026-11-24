@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api } from '@/shared/lib/api'
+import { useConfirm } from '@/shared/ui/feedback/ConfirmDialog'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
 
 function formatPosPrice(value, currency) {
@@ -22,6 +23,7 @@ const FILTERS = ['All', 'Available', 'Unavailable', 'Special']
 
 function PosItemRow({ item, currency, onSaved }) {
   const toast = useToast()
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [price, setPrice] = useState('')
@@ -117,7 +119,12 @@ function PosItemRow({ item, currency, onSaved }) {
             className="btn btn-outline btn-sm pos-delete-btn"
             disabled={busy}
             onClick={async () => {
-              if (!window.confirm(`Delete ${item.name} from the menu?`)) return
+              const ok = await confirm({
+                title: `Delete ${item.name}?`,
+                message: 'This removes the item from the menu. If it is already on an invoice, the POS disables it instead of deleting it.',
+                confirmLabel: 'Delete item',
+              })
+              if (!ok) return
               setBusy(true)
               try {
                 const res = await api.deletePosMenuItem(item.id)
