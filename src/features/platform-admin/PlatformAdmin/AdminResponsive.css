@@ -46,13 +46,18 @@
   .dashboard-shell.platform-admin-page .head-actions,
   .dashboard-shell.platform-admin-page .page-actions,
   .dashboard-shell.email-settings-page .es-page-head-actions {
-    width: 100%;
-    justify-content: stretch;
+    width: auto;
+    max-width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-self: flex-start;
+    justify-content: flex-start;
   }
 
   .dashboard-shell.platform-admin-page .head-actions > *,
   .dashboard-shell.platform-admin-page .page-actions > * {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    width: auto;
     justify-content: center;
     text-align: center;
   }
@@ -123,14 +128,17 @@
   .dashboard-shell.platform-admin-page .head-actions,
   .dashboard-shell.platform-admin-page .page-actions,
   .dashboard-shell.email-settings-page .es-page-head-actions {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: flex-start;
   }
 
   .dashboard-shell.platform-admin-page .head-actions > *,
   .dashboard-shell.platform-admin-page .page-actions > *,
   .dashboard-shell.email-settings-page .es-page-head-actions > * {
-    width: 100%;
+    width: auto;
+    flex: 0 0 auto;
   }
 
   .dashboard-shell.platform-admin-page .page-header h1,
