@@ -1452,6 +1452,8 @@ function GuestSite() {
             setCart={setCart}
             money={money}
             restaurantName={restaurantName}
+            payments={site?.payments || {}}
+            currency={uryCurrency || ''}
             table={uryTable}
             onSelectTable={(picked) => {
               setTableSession({ ...picked, id: picked.name, ury: true, dineIn: true, fromQr: false })

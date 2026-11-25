@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DashboardLayout } from '@/shared/ui/layout/DashboardLayout'
+import { useConfirm } from '@/shared/ui/feedback/ConfirmDialog'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
 import { api } from '@/shared/lib/api'
 import '@/features/dashboard/Settings/EmailSettings.css'
@@ -7,6 +8,7 @@ import '@/features/platform-admin/PlatformAdmin/BusinessCategories.css'
 
 function BusinessCategoriesSettings() {
   const toast = useToast()
+  const confirm = useConfirm()
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [newName, setNewName] = useState('')
@@ -88,7 +90,12 @@ function BusinessCategoriesSettings() {
   }
 
   const remove = async (name) => {
-    if (!window.confirm(`Remove “${name}” from Create Account and identity forms?`)) return
+    const ok = await confirm({
+      title: `Remove “${name}”?`,
+      message: 'It will disappear from Create Account and identity forms.',
+      confirmLabel: 'Remove',
+    })
+    if (!ok) return
     setBusyName(name)
     try {
       const { categories: rows } = await api.adminDeleteBusinessCategory(name)

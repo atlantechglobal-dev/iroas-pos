@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DashboardLayout } from '@/shared/ui/layout/DashboardLayout'
+import { useConfirm } from '@/shared/ui/feedback/ConfirmDialog'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
 import { api } from '@/shared/lib/api'
 import { formatPlanPrice } from '@/shared/constants/plans'
@@ -20,6 +21,7 @@ const EMPTY_FORM = {
 
 function Plans() {
   const toast = useToast()
+  const confirm = useConfirm()
   const [plans, setPlans] = useState([])
   const [loading, setLoading] = useState(true)
   const [mode, setMode] = useState(null) // 'create' | 'edit' | null
@@ -127,13 +129,12 @@ function Plans() {
   }
 
   const remove = async (plan) => {
-    if (
-      !window.confirm(
-        `Delete “${plan.name}”? Restaurants already on this plan will block deletion.`,
-      )
-    ) {
-      return
-    }
+    const ok = await confirm({
+      title: `Delete “${plan.name}”?`,
+      message: 'Restaurants already on this plan will block deletion.',
+      confirmLabel: 'Delete plan',
+    })
+    if (!ok) return
     setDeletingId(plan.id)
     try {
       const { plans: rows } = await api.adminDeletePlan(plan.id)

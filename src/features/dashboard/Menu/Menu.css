@@ -459,7 +459,6 @@
   .pos-details-form input, .pos-details-form select, .pos-details-form textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font: inherit; }
   .pos-details-form textarea { resize: vertical; }
   .pos-details-form-actions { display: flex; gap: 8px; justify-content: flex-end; }
-  .pos-remove-confirm { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .pos-remove-btn { white-space: nowrap; }
 
   @media (max-width: 1200px) {

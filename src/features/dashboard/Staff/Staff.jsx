@@ -15,7 +15,7 @@ function Staff() {
         <div>
           <p className="eyebrow">People</p>
           <h1>Staff</h1>
-          <p className="page-desc">Your team at {displayRestaurant}, live from your POS. Add or edit staff in the POS.</p>
+          <p className="page-desc">Your team at {displayRestaurant}, live from your POS. Add a user or edit their name, role, and access.</p>
         </div>
       </div>
       {posStaff.status === 'not_connected' ? (

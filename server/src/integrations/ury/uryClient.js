@@ -139,6 +139,9 @@ async function toUryWriteError(res) {
   const plain = message.replace(/<[^>]*>/g, '').trim().slice(0, 300)
   if (res.status === 401) return new UryError('auth_failed', 'URY authentication failed.', { status: 401 })
   if (res.status === 403) return new UryError('forbidden', plain || 'URY user lacks permission.', { status: 403 })
+  if (res.status === 404 || excType === 'DoesNotExistError') {
+    return new UryError('not_found', plain || 'URY record not found.', { status: 404 })
+  }
   if (res.status === 417 || res.status === 409 || excType === 'ValidationError' || excType === 'DuplicateEntryError') {
     return new UryError('validation', plain || 'URY rejected the request.', { status: res.status })
   }

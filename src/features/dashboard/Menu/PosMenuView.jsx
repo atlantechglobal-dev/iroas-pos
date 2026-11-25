@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { api } from '@/shared/lib/api'
+import { useConfirm } from '@/shared/ui/feedback/ConfirmDialog'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
 
 function formatPosPrice(value, currency) {
@@ -22,6 +23,7 @@ const FILTERS = ['All', 'Available', 'Unavailable', 'Special']
 
 function PosItemRow({ item, currency, courses, onSaved }) {
   const toast = useToast()
+  const confirm = useConfirm()
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const [price, setPrice] = useState('')
@@ -30,7 +32,6 @@ function PosItemRow({ item, currency, courses, onSaved }) {
   const [description, setDescription] = useState('')
   const [stocking, setStocking] = useState(false)
   const [stockQty, setStockQty] = useState('')
-  const [removing, setRemoving] = useState(false)
 
   const addStock = async (event) => {
     event.preventDefault()
@@ -86,6 +87,12 @@ function PosItemRow({ item, currency, courses, onSaved }) {
   }
 
   const removeItem = async () => {
+    const ok = await confirm({
+      title: `Delete ${item.name}?`,
+      message: 'This removes the item from the menu. If it is already on an invoice, the POS disables it instead of deleting it.',
+      confirmLabel: 'Delete item',
+    })
+    if (!ok) return
     setBusy(true)
     try {
       const res = await api.deletePosMenuItem(item.id)
@@ -99,7 +106,6 @@ function PosItemRow({ item, currency, courses, onSaved }) {
       toast.error(err?.message || 'Could not remove the item. Nothing was changed.')
     } finally {
       setBusy(false)
-      setRemoving(false)
     }
   }
 
@@ -208,25 +214,15 @@ function PosItemRow({ item, currency, courses, onSaved }) {
           {formatPosPrice(item.price, currency)}
         </button>
       )}
-      {!stocking && !editing && !removing ? (
-        <button type="button" className="btn btn-outline btn-sm pos-stock-btn" disabled={busy} onClick={() => setStocking(true)}>
-          + Stock
-        </button>
-      ) : null}
-      {removing ? (
-        <div className="pos-remove-confirm">
-          <span>Remove?</span>
-          <button type="button" className="btn btn-danger btn-sm" disabled={busy} onClick={removeItem}>
-            Yes
+      {!stocking && !editing ? (
+        <>
+          <button type="button" className="btn btn-outline btn-sm pos-stock-btn" disabled={busy} onClick={() => setStocking(true)}>
+            + Stock
           </button>
-          <button type="button" className="btn btn-outline btn-sm" disabled={busy} onClick={() => setRemoving(false)}>
-            Cancel
+          <button type="button" className="btn btn-outline btn-sm pos-remove-btn pos-delete-btn" disabled={busy} onClick={removeItem}>
+            Delete
           </button>
-        </div>
-      ) : !stocking && !editing ? (
-        <button type="button" className="btn btn-outline btn-sm pos-remove-btn" disabled={busy} onClick={() => setRemoving(true)}>
-          Remove
-        </button>
+        </>
       ) : null}
     </div>
   )

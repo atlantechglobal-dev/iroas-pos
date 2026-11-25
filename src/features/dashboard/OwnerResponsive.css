@@ -41,15 +41,44 @@
 
   .dashboard-shell:not(.platform-admin-page) .head-actions,
   .dashboard-shell:not(.platform-admin-page) .page-actions,
-  .dashboard-shell:not(.platform-admin-page) .title-buttons {
-    width: 100%;
+  .dashboard-shell:not(.platform-admin-page) .title-buttons,
+  .dashboard-shell:not(.platform-admin-page) .pos-staff-tools,
+  .dashboard-shell:not(.platform-admin-page) .shift-actions {
+    width: auto;
+    max-width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: flex-start;
+    justify-content: flex-start;
   }
 
   .dashboard-shell:not(.platform-admin-page) .head-actions > *,
+  .dashboard-shell:not(.platform-admin-page) .head-actions .btn,
   .dashboard-shell:not(.platform-admin-page) .page-actions > *,
-  .dashboard-shell:not(.platform-admin-page) .title-buttons > * {
-    flex: 1 1 auto;
+  .dashboard-shell:not(.platform-admin-page) .page-actions .btn,
+  .dashboard-shell:not(.platform-admin-page) .title-buttons > *,
+  .dashboard-shell:not(.platform-admin-page) .shift-actions .shift-btn {
+    flex: 0 0 auto;
+    width: auto;
     justify-content: center;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .toolbar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center !important;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .toolbar > * {
+    width: auto;
+    flex: 1 1 160px;
+    min-width: 0 !important;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .toolbar .search-bar,
+  .dashboard-shell:not(.platform-admin-page) .toolbar .toolbar-search {
+    flex: 1 1 220px;
   }
 
   .dashboard-shell:not(.platform-admin-page) .pos-item-grid,
@@ -64,7 +93,46 @@
   }
 
   .dashboard-shell:not(.platform-admin-page) .staff-list li {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 10px;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .staff-main {
+    min-width: 0;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .staff-main strong,
+  .dashboard-shell:not(.platform-admin-page) .staff-main p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .staff-hours,
+  .dashboard-shell:not(.platform-admin-page) .staff-status {
+    display: none;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .staff-actions {
+    grid-column: 1 / -1;
+    margin-left: 52px;
+    justify-content: flex-start;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .pos-staff-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .dashboard-shell:not(.platform-admin-page) .pos-staff-tools .directory-search {
+    grid-column: 1 / -1;
+    flex: none;
+    min-width: 0;
+    width: 100%;
   }
 
   .dashboard-shell:not(.platform-admin-page) .field-grid,
@@ -135,15 +203,24 @@
 @media (max-width: 560px) {
   .dashboard-shell:not(.platform-admin-page) .head-actions,
   .dashboard-shell:not(.platform-admin-page) .page-actions,
-  .dashboard-shell:not(.platform-admin-page) .title-buttons {
-    flex-direction: column;
-    align-items: stretch;
+  .dashboard-shell:not(.platform-admin-page) .title-buttons,
+  .dashboard-shell:not(.platform-admin-page) .shift-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-self: flex-start;
+    justify-content: flex-start;
+    width: auto;
   }
 
   .dashboard-shell:not(.platform-admin-page) .head-actions > *,
+  .dashboard-shell:not(.platform-admin-page) .head-actions .btn,
   .dashboard-shell:not(.platform-admin-page) .page-actions > *,
-  .dashboard-shell:not(.platform-admin-page) .title-buttons > * {
-    width: 100%;
+  .dashboard-shell:not(.platform-admin-page) .page-actions .btn,
+  .dashboard-shell:not(.platform-admin-page) .title-buttons > *,
+  .dashboard-shell:not(.platform-admin-page) .shift-actions .shift-btn {
+    flex: 0 0 auto;
+    width: auto;
   }
 
   .dashboard-shell:not(.platform-admin-page) .page-head h1,
