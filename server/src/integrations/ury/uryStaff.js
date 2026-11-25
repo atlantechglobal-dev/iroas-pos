@@ -1,7 +1,5 @@
-// URY staff, scoped by the mapped restaurant's Branch:
-//   POST ury.ury.api.dashboard.get_module_records { doctype: "User", branch }
-//   POST frappe.client.insert { doc: User } to add a user
-// Branch → URY User still decides who belongs to this restaurant.
+// URY staff, scoped by the mapped restaurant's Branch (Branch -> URY User decides who belongs).
+// POS Profile applicable_for_users = POS access; the role comes from each user's own record.
 
 import { UryError } from './uryClient.js'
 
@@ -9,59 +7,18 @@ const SYSTEM_USERS = new Set(['Administrator', 'Guest'])
 const EMPLOYEE_FIELDS = ['name', 'employee_name', 'designation', 'department', 'status', 'branch', 'user_id', 'date_of_joining']
 export const STAFF_ROLES = ['URY Cashier', 'URY Captain', 'URY Manager']
 
-function mapModuleUser(user, roomByUser) {
-  const id = user.name || user.email
-  const roleNames = (user.roles || []).map((row) => row?.role).filter(Boolean)
-  const role = STAFF_ROLES.find((name) => roleNames.includes(name)) || ''
-  return {
-    id,
-    name: user.full_name || [user.first_name, user.last_name].filter(Boolean).join(' ') || id,
-    email: user.email || id,
-    designation: '',
-    department: '',
-    room: roomByUser.get(id) || '',
-    active: user.enabled === 1,
-    employeeStatus: '',
-    joinedOn: null,
-    posAccess: Boolean(role),
-    role,
-  }
-}
-
-async function moduleUsers(client, branch) {
-  const body = await client.post('ury.ury.api.dashboard.get_module_records', {
-    doctype: 'User',
-    branch,
-  })
-  return Array.isArray(body?.message) ? body.message : []
-}
-
 /** `tenant` comes from resolveUryTenant(); its branch is the verified mapped branch. */
 export async function listUryStaff(tenant) {
   const { client, uryRestaurant, branch, integrationUser } = tenant
+  const { getDoc, getList } = client
   const hidden = new Set([...SYSTEM_USERS, integrationUser])
-  const branchDoc = (await client.getDoc('Branch', branch)).docs[0]
+
+  const branchDoc = (await getDoc('Branch', branch)).docs[0]
   const roomByUser = new Map()
   for (const row of branchDoc.user || []) {
     if (row.parent !== branchDoc.name || !row.user || hidden.has(row.user)) continue
     if (!roomByUser.has(row.user)) roomByUser.set(row.user, row.room || '')
   }
-
-  try {
-    const records = await moduleUsers(client, branch)
-    const staff = records
-      .filter((user) => {
-        const id = user?.name || user?.email
-        return id && roomByUser.has(id)
-      })
-      .map((user) => mapModuleUser(user, roomByUser))
-    staff.sort((a, b) => a.name.localeCompare(b.name))
-    return { branch, staff }
-  } catch (err) {
-    if (!(err instanceof UryError)) throw err
-  }
-
-  const { getDoc, getList } = client
   const branchUsers = [...roomByUser.keys()]
 
   const [byBranch, byUser, users, profiles] = await Promise.all([
@@ -124,7 +81,7 @@ export async function listUryStaff(tenant) {
     })
   }
   staff.sort((a, b) => a.name.localeCompare(b.name))
-  await attachStaffRoles(client, staff)
+  await attachStaffRoles(client, staff, branchUsers)
   return { branch, staff }
 }
 
@@ -174,27 +131,19 @@ function chosenRole(doc) {
   return STAFF_ROLES.find((role) => names.includes(role)) || ''
 }
 
-async function attachStaffRoles(client, staff) {
-  const ids = staff.map((row) => row.email).filter(Boolean)
-  if (!ids.length) return
-  let rows = []
-  try {
-    rows = await client.getList('Has Role', {
-      fields: ['parent', 'role'],
-      filters: { parenttype: 'User', parent: ['in', ids] },
-    })
-  } catch (err) {
-    if (err instanceof UryError) return
-    throw err
-  }
-  const byUser = new Map()
-  for (const row of rows) {
-    if (!STAFF_ROLES.includes(row.role)) continue
-    if (!byUser.has(row.parent)) byUser.set(row.parent, row.role)
-  }
-  for (const member of staff) {
-    member.role = byUser.get(member.email) || ''
-  }
+// Has Role cannot be listed by the integration user, so read each branch user's record.
+async function attachStaffRoles(client, staff, branchUsers) {
+  const roles = new Map()
+  await Promise.all(
+    branchUsers.map(async (id) => {
+      try {
+        roles.set(id, chosenRole((await client.getDoc('User', id)).docs[0]))
+      } catch (err) {
+        if (!(err instanceof UryError)) throw err
+      }
+    }),
+  )
+  for (const member of staff) member.role = roles.get(member.email) || ''
 }
 
 async function loadUser(tenant, userId) {
