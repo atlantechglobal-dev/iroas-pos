@@ -1,6 +1,7 @@
 import { db } from '../infra/db.js'
-import { createNotification, queueEmail } from './identityService.js'
+import { createNotification } from './identityService.js'
 import { upsertGuest } from './guestRecords.js'
+import { sendOwnerAlert } from './ownerAlerts.js'
 
 export class EnquiryError extends Error {
   constructor(message) {
@@ -49,9 +50,7 @@ export function submitEnquiry(restaurant, input = {}) {
     meta: { enquiryId: id },
   })
   if (parseSettings(restaurant).emailNotifs !== false) {
-    const owner = db.prepare('SELECT email FROM users WHERE id = ?').get(restaurant.owner_id)
-    const to = restaurant.email || owner?.email
-    if (to) queueEmail({ to, subject: `${title} — ${restaurant.name || 'your restaurant'}`, body: `${name}\n${reach}\n\n${message}` })
+    sendOwnerAlert(restaurant, { subject: `${title} — ${restaurant.name || 'your restaurant'}`, body: `${name}\n${reach}\n\n${message}` })
   }
   return { id }
 }

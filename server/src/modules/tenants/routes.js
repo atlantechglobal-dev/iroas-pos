@@ -1,3 +1,4 @@
+import { cleanAlertEmails } from '../../services/ownerAlerts.js'
 import { randomBytes } from 'node:crypto'
 import { Router } from 'express'
 import { db } from '../../infra/db.js'
@@ -259,6 +260,12 @@ router.put('/settings', (req, res) => {
   // Business category is fixed at Create Account — change requires deleting the account.
   delete patch.businessCategory
   delete patch.category
+  if (patch.alertEmail !== undefined) {
+    const emails = cleanAlertEmails(patch.alertEmail)
+    const bad = emails.find((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))
+    if (bad) return res.status(400).json({ error: `“${bad}” is not a valid email address.` })
+    patch.alertEmail = emails.slice(0, 5).join(', ')
+  }
   const merged = { ...current, ...patch }
   if (current.businessCategory) merged.businessCategory = current.businessCategory
   else if (current.category) merged.category = current.category

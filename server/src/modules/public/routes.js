@@ -471,6 +471,8 @@ router.post('/:slug/ury-dine-orders', uryOrderLimiter, async (req, res) => {
     if (!ctx) return
     restaurantId = ctx.restaurant.id
     const { table, guestName, guestPhone, items, pax } = req.body || {}
+    const guestEmail = cleanGuestEmail(req.body?.guestEmail)
+    if (guestEmail === false) return res.status(400).json({ success: false, code: 'invalid_email', error: 'That email address does not look right.' })
     const customer = await findOrCreateUryCustomer(ctx.tenant, { name: guestName, phone: guestPhone })
     const placed = await placeUryOrder(ctx.tenant, {
       table,
@@ -481,7 +483,7 @@ router.post('/:slug/ury-dine-orders', uryOrderLimiter, async (req, res) => {
     console.info(
       `[public-ury-dine] restaurant=${restaurantId} invoice=${placed.invoice || '?'} table=${placed.table} customer=${customer.id}`,
     )
-    notifyPosGuestOrder(ctx.restaurant, { invoice: placed.invoice, table: placed.table, guestName: customer.name })
+    notifyPosGuestOrder(ctx.restaurant, { invoice: placed.invoice, table: placed.table, guestName: customer.name, guestEmail })
     res.status(201).json({
       success: true,
       data: {
@@ -507,31 +509,39 @@ router.post('/:slug/ury-orders', uryOrderLimiter, async (req, res) => {
     const ctx = await guestOrderingTenant(req, res)
     if (!ctx) return
     restaurantId = ctx.restaurant.id
-    const { submissionId, items, guestName, guestPhone, tableCode } = req.body || {}
+    const { submissionId, items, guestName, guestPhone, guestEmail, tableCode } = req.body || {}
     let table = null
     if (tableCode) {
       table = (await resolveUryTableCode(ctx.tenant, tableCode))?.name || null
       if (!table) return res.status(404).json({ success: false, code: 'table_not_found', error: 'This table QR code is not valid. Please ask the staff.' })
     }
-    const result = await submitGuestOrder(ctx.tenant, { submissionId, items, guestName, guestPhone, table })
+    const result = await submitGuestOrder(ctx.tenant, { submissionId, items, guestName, guestPhone, guestEmail, table })
     const data = result.body.data
     console.info(
       `[public-ury-orders] restaurant=${restaurantId} submission=${data?.submissionId || '?'} status=${data?.status || result.body.code}` +
         `${table ? ` table=${table}` : ''}${data?.invoice ? ` invoice=${data.invoice}` : ''}`,
     )
-    notifyGuestOrderResult(ctx.restaurant, data, table)
+    notifyGuestOrderResult(ctx.restaurant, data, table, cleanGuestEmail(guestEmail) || '')
     res.status(result.httpStatus).json(result.body)
   } catch (err) {
     sendGuestOrderError(res, err, restaurantId)
   }
 })
 
-function notifyGuestOrderResult(restaurant, data, table) {
+/** '' when blank, false when invalid. */
+function cleanGuestEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase().slice(0, 200)
+  if (!email) return ''
+  return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : false
+}
+
+function notifyGuestOrderResult(restaurant, data, table, guestEmail) {
   if (data?.status !== 'placed' || !data.invoice) return
   notifyPosGuestOrder(restaurant, {
     invoice: data.invoice,
     table: data.table || table,
     guestName: data.customerName,
+    guestEmail,
     total: data.total,
     source: 'pickup',
   })

@@ -115,35 +115,35 @@ function RestaurantProfile() {
   const [activeTab, setActiveTab] = useState('basic')
   const [saving, setSaving] = useState(false)
   const [editingContact, setEditingContact] = useState(false)
-  const [displayName, setDisplayName] = useState('Saffron & Fig')
-  const [displayStatus, setDisplayStatus] = useState('Downtown · Open')
+  const [displayName, setDisplayName] = useState('')
+  const [displayStatus, setDisplayStatus] = useState('')
 
-  const [name, setName] = useState('Saffron & Fig')
-  const [legalEntity, setLegalEntity] = useState('Saffron Hospitality Pvt Ltd')
-  const [cuisine, setCuisine] = useState('Modern Indian - Mediterranean')
-  const [priceRange, setPriceRange] = useState('RR · R150–R300 / head')
-  const [tagline, setTagline] = useState('A coastal kitchen, with fire and saffron')
-  const [yearEstablished, setYearEstablished] = useState('2019')
+  const [name, setName] = useState('')
+  const [legalEntity, setLegalEntity] = useState('')
+  const [cuisine, setCuisine] = useState('')
+  const [priceRange, setPriceRange] = useState('')
+  const [tagline, setTagline] = useState('')
+  const [yearEstablished, setYearEstablished] = useState('')
   const [description, setDescription] = useState('')
-  const [address, setAddress] = useState('14 Bandstand Promenade, Muml')
-  const [phone, setPhone] = useState('+91 98200 12345')
-  const [email, setEmail] = useState('hello@saffronandfig.in')
-  const [website, setWebsite] = useState('saffronandfig.in')
+  const [address, setAddress] = useState('')
+  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
+  const [website, setWebsite] = useState('')
   const [hours, setHours] = useState(defaultHours)
   const [exceptions, setExceptions] = useState([])
   const [newExceptionDate, setNewExceptionDate] = useState('')
-  const [timezone, setTimezone] = useState('Asia/Kolkata')
+  const [timezone, setTimezone] = useState('Africa/Johannesburg')
   const [lastOrderCutoff, setLastOrderCutoff] = useState('22:45')
   const [pauseOrders, setPauseOrders] = useState(false)
   const [honorHolidays, setHonorHolidays] = useState(true)
   const [reservationMaxCovers, setReservationMaxCovers] = useState('40')
   const [upiId, setUpiId] = useState('')
   const [upiDisplayName, setUpiDisplayName] = useState('')
-  const [city, setCity] = useState('Mumbai')
-  const [country, setCountry] = useState('India')
-  const [gstin, setGstin] = useState('27ABCDE1234F1Z5')
-  const [pan, setPan] = useState('ABCDE1234F')
-  const [fssai, setFssai] = useState('11522016000123')
+  const [city, setCity] = useState('')
+  const [country, setCountry] = useState('South Africa')
+  const [gstin, setGstin] = useState('')
+  const [pan, setPan] = useState('')
+  const [fssai, setFssai] = useState('')
   const [cgst, setCgst] = useState('2.5%')
   const [sgst, setSgst] = useState('2.5%')
   const [serviceCharge, setServiceCharge] = useState('0%')
@@ -170,6 +170,7 @@ function RestaurantProfile() {
   const [coverPhoto, setCoverPhoto] = useState(null)
   const [ogImage, setOgImage] = useState(null)
   const [emailNotifs, setEmailNotifs] = useState(true)
+  const [alertEmail, setAlertEmail] = useState('')
   const [smsNotifs, setSmsNotifs] = useState(true)
   const [pushNotifs, setPushNotifs] = useState(true)
   const [whatsappNotifs, setWhatsappNotifs] = useState(false)
@@ -266,6 +267,7 @@ function RestaurantProfile() {
         if (settings.coverPhoto) setCoverPhoto(settings.coverPhoto)
         if (settings.ogImage) setOgImage(settings.ogImage)
         if (settings.emailNotifs !== undefined) setEmailNotifs(settings.emailNotifs)
+        if (settings.alertEmail !== undefined) setAlertEmail(settings.alertEmail)
         if (settings.smsNotifs !== undefined) setSmsNotifs(settings.smsNotifs)
         if (settings.pushNotifs !== undefined) setPushNotifs(settings.pushNotifs)
         if (settings.whatsappNotifs !== undefined) setWhatsappNotifs(settings.whatsappNotifs)
@@ -354,6 +356,7 @@ function RestaurantProfile() {
     coverPhoto,
     ogImage,
     emailNotifs,
+    alertEmail: alertEmail.trim(),
     smsNotifs,
     pushNotifs,
     whatsappNotifs,
@@ -602,7 +605,7 @@ function RestaurantProfile() {
                             type="tel"
                             value={phone}
                             onChange={(e) => setPhone(e.target.value)}
-                            placeholder="+91 …"
+                            placeholder="+27 …"
                           />
                         </div>
                         <div className="field">
@@ -1287,6 +1290,23 @@ function RestaurantProfile() {
                 <h2>Notification preferences</h2>
                 <p className="panel-sub">Choose how and when you receive order, system, and summary alerts</p>
 
+                <div className="field" style={{ marginBottom: 18 }}>
+                  <label htmlFor="alert-email">Send alerts to</label>
+                  <input
+                    id="alert-email"
+                    type="text"
+                    inputMode="email"
+                    value={alertEmail}
+                    onChange={(e) => setAlertEmail(e.target.value)}
+                    placeholder="manager@yourrestaurant.co.za, owner@gmail.com"
+                  />
+                  <small className="hint">
+                    New orders, bookings and enquiries are emailed here. Add up to 5 addresses, separated by commas. Leave it
+                    empty to use your sign-in email. Alerts and guest confirmations are sent from the email account you connected
+                    under Integrations → Messaging (for example your Gmail).
+                  </small>
+                </div>
+
                 <div className="panel-grid">
                   <div>
                     <h2 style={{ fontSize: '15px', marginBottom: '12px' }}>Alert Channels</h2>
@@ -1294,7 +1314,7 @@ function RestaurantProfile() {
                       <div className="notif-item-row">
                         <div>
                           <strong>Email notifications</strong>
-                          <small className="hint" style={{ margin: 0 }}>Receive daily reports, invoices, and system updates</small>
+                          <small className="hint" style={{ margin: 0 }}>Email me about new orders, bookings and enquiries</small>
                         </div>
                         <label className="switch">
                           <input type="checkbox" checked={emailNotifs} onChange={(e) => setEmailNotifs(e.target.checked)} />

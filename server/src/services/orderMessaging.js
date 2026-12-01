@@ -1,7 +1,8 @@
 import { db } from '../infra/db.js'
-import { queueEmail, createNotification } from './identityService.js'
+import { createNotification } from './identityService.js'
 import { sendGuestEmail, sendGuestWhatsApp } from './restaurantMessaging.js'
 import { formatMoney } from '../shared/money.js'
+import { sendOwnerAlert } from './ownerAlerts.js'
 
 function parseSettings(restaurant) {
   if (!restaurant?.settings_json) return {}
@@ -112,14 +113,39 @@ export async function onOrderCreated(restaurant, order) {
       meta: { orderId: order.id, publicCode: order.publicCode },
     })
 
-    if (ownerWantsEmail(settings) && restaurant.email) {
-      queueEmail({ to: restaurant.email, subject: `New order #${order.publicCode} — ${restaurantName}`, body: ownerBody })
+    if (ownerWantsEmail(settings)) {
+      await sendOwnerAlert(restaurant, { subject: `New order #${order.publicCode} — ${restaurantName}`, body: ownerBody })
     }
   }
 }
 
+/** Guest confirmation for a POS order, once per invoice, from the restaurant's own email account. */
+async function confirmPosGuestOrder(restaurant, { invoice, table, guestName, guestEmail, total, source }) {
+  if (!guestEmail || !invoice) return
+  const restaurantName = restaurant.name || 'the restaurant'
+  const subject = `Order ${invoice} received — ${restaurantName}`
+  const sentBefore = db
+    .prepare(`SELECT 1 FROM message_jobs WHERE restaurant_id = ? AND kind = 'pos_order_confirmation' AND subject = ?`)
+    .get(restaurant.id, subject)
+  if (sentBefore) return
+  const where = table ? `Dine-in at table ${table}` : source === 'pickup' ? 'Takeaway' : 'Online order'
+  const body = [
+    `Thanks${guestName ? ` ${guestName}` : ''} — ${restaurantName} has received your order.`,
+    `Order: ${invoice}`,
+    where,
+    ...(total != null ? [`Total: ${formatMoney(total)}`] : []),
+    '',
+    'You can follow your order on the restaurant website under Track.',
+  ].join('\n')
+  const sent = await deliverNow(restaurant, { to: guestEmail, subject, body })
+  insertJob({ restaurantId: restaurant.id, kind: 'pos_order_confirmation', channel: 'email', toAddress: guestEmail, subject, body, status: sent ? 'sent' : 'queued' })
+}
+
 /** Staff alert for a guest order placed straight in the POS (self-ordering or table QR). One alert per invoice. */
-export function notifyPosGuestOrder(restaurant, { invoice, table, guestName, total, source }) {
+export function notifyPosGuestOrder(restaurant, { invoice, table, guestName, guestEmail, total, source }) {
+  confirmPosGuestOrder(restaurant, { invoice, table, guestName, guestEmail, total, source }).catch((err) =>
+    console.error('[pos-order-confirm] failed', err),
+  )
   try {
     const settings = parseSettings(restaurant)
     if (!invoice || settings.newOrderAlert === false) return
@@ -136,9 +162,7 @@ export function notifyPosGuestOrder(restaurant, { invoice, table, guestName, tot
     createNotification({ userId: restaurant.owner_id, type: 'pos_order', title, body, meta: { invoice, table: table || null } })
 
     if (ownerWantsEmail(settings)) {
-      const owner = db.prepare('SELECT email FROM users WHERE id = ?').get(restaurant.owner_id)
-      const to = restaurant.email || owner?.email
-      if (to) queueEmail({ to, subject: `${title} — ${restaurant.name || 'your restaurant'}`, body: `${body}\n\nOpen Orders in your dashboard to see the items.` })
+      sendOwnerAlert(restaurant, { subject: `${title} — ${restaurant.name || 'your restaurant'}`, body: `${body}\n\nOpen Orders in your dashboard to see the items.` })
     }
   } catch (err) {
     console.error('[pos-order-alert] failed', err)

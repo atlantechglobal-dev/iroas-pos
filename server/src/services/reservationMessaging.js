@@ -2,6 +2,7 @@ import { db } from '../infra/db.js'
 import { queueEmail, createNotification } from './identityService.js'
 import { canEmailGuests, sendGuestEmail, sendGuestWhatsApp } from './restaurantMessaging.js'
 import { parseTimeToMinutes } from './reservationAvailability.js'
+import { sendOwnerAlert } from './ownerAlerts.js'
 
 function parseSettings(restaurant) {
   if (!restaurant?.settings_json) return {}
@@ -145,13 +146,7 @@ function notifyRestaurantOwner(restaurant, title, body) {
   const owner = db
     .prepare('SELECT email, name, phone FROM users WHERE id = ?')
     .get(restaurant.owner_id)
-  if (owner?.email) {
-    queueEmail({
-      to: owner.email,
-      subject: title,
-      body: [`Hi ${owner.name || 'there'},`, '', body].join('\n'),
-    })
-  }
+  sendOwnerAlert(restaurant, { subject: title, body: [`Hi ${owner?.name || 'there'},`, '', body].join('\n') })
 
   if (ownerWantsSms(settings) && owner?.phone) {
     insertJob({

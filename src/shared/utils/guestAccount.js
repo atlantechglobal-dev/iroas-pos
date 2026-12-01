@@ -24,6 +24,7 @@ export function saveGuestAccount(slug, account) {
     name: String(account.name || '').trim(),
     phone: String(account.phone || '').trim(),
     customerId: account.customerId ? String(account.customerId) : '',
+    email: String(account.email || '').trim().toLowerCase(),
     savedAt: new Date().toISOString(),
   }
   localStorage.setItem(storageKey(slug), JSON.stringify(next))

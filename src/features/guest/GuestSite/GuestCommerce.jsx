@@ -1265,6 +1265,7 @@ export function GuestAccountPage({
   const [formPhone, setFormPhone] = useState(
     () => loadGuestAccount(slug)?.phone || checkout?.phone || guestPhoneHint(slug) || '',
   )
+  const [formEmail, setFormEmail] = useState(() => loadGuestAccount(slug)?.email || checkout?.email || '')
   const [accountBusy, setAccountBusy] = useState(false)
   const [historyPhone, setHistoryPhone] = useState(
     () => loadGuestAccount(slug)?.phone || checkout?.phone || guestPhoneHint(slug) || '',
@@ -1320,6 +1321,7 @@ export function GuestAccountPage({
                 name: cust.name,
                 phone: cust.phone || phone,
                 customerId: cust.id,
+                email: account?.email || '',
               })
               setAccount(next)
             }
@@ -1360,11 +1362,16 @@ export function GuestAccountPage({
       const phone = formPhone.trim()
       const name = formName.trim()
       if (!name) {
-        setHistoryError('Enter your name (same as the Customer name in the POS is fine).')
+        setHistoryError('Enter your name.')
         return
       }
       if (phone.replace(/\D/g, '').length < 7) {
-        setHistoryError('Enter the Mobile Number saved on your POS customer (e.g. +918317274115).')
+        setHistoryError('Enter your mobile number, e.g. +27 82 123 4567.')
+        return
+      }
+      const email = formEmail.trim().toLowerCase()
+      if (email && !/^[^@s]+@[^@s]+.[^@s]+$/.test(email)) {
+        setHistoryError('That email address does not look right.')
         return
       }
       // findOrCreate: opens an existing URY Customer when the phone matches, otherwise creates one
@@ -1372,13 +1379,14 @@ export function GuestAccountPage({
       const customer = res?.data?.customer
       const orders = res?.data?.orders || []
       if (!customer?.id) {
-        setHistoryError('Could not open your POS account. Please try again.')
+        setHistoryError('Could not open your account. Please try again.')
         return
       }
       const next = saveGuestAccount(slug, {
         name: customer.name || name,
         phone: customer.phone || phone,
         customerId: customer.id,
+        email,
       })
       setAccount(next)
       setUryCustomerName(next.name)
@@ -1387,7 +1395,7 @@ export function GuestAccountPage({
       setUryOrders(orders)
       setTab('orders')
     } catch (err) {
-      setHistoryError(err?.message || 'Could not open your POS account.')
+      setHistoryError(err?.message || 'Could not open your account.')
     } finally {
       setAccountBusy(false)
     }
@@ -1401,11 +1409,12 @@ export function GuestAccountPage({
     setHistoryPhone('')
     setFormName('')
     setFormPhone('')
+    setFormEmail('')
   }
 
   const profile = {
     name: account?.name || checkout?.name || uryCustomerName || 'Guest',
-    email: checkout?.email || restaurantContact.email || '',
+    email: account?.email || checkout?.email || '',
     phone: account?.phone || checkout?.phone || historyPhone || '',
     address:
       [checkout?.street, checkout?.city, checkout?.pincode].filter(Boolean).join(', ') ||
@@ -1505,7 +1514,7 @@ export function GuestAccountPage({
             {signedIn
               ? `${orders.length} order${orders.length === 1 ? '' : 's'} · linked to ${restaurantName} POS`
               : uryOrdering
-                ? 'Create a customer account to order takeaway or dine-in and track Paid / Unpaid in the POS.'
+                ? 'Open your account to order takeaway or dine-in, track your orders and get confirmations by email.'
                 : `${orders.length} order${orders.length === 1 ? '' : 's'} on file`}
           </p>
         </div>
@@ -1514,8 +1523,8 @@ export function GuestAccountPage({
       {uryOrdering && !signedIn ? (
         <form className="gs-account-card gs-account-signin" onSubmit={openAccount}>
           <p className="gs-muted">
-            Enter your name and the <strong>Mobile Number</strong> on your URY Customer. If that
-            phone already exists we open it; otherwise we create a new POS customer.
+            Enter your name, mobile number and email. We use your number to find your orders, and send
+            order and booking confirmations to your email.
           </p>
           <div className="gs-form-grid two">
             <label>
@@ -1534,8 +1543,18 @@ export function GuestAccountPage({
                 onChange={(e) => setFormPhone(e.target.value)}
                 autoComplete="tel"
                 inputMode="tel"
-                placeholder="+918317274115"
+                placeholder="+27 82 123 4567"
                 required
+              />
+            </label>
+            <label className="span-2">
+              Email (for confirmations)
+              <input
+                type="email"
+                value={formEmail}
+                onChange={(e) => setFormEmail(e.target.value)}
+                autoComplete="email"
+                placeholder="you@example.com"
               />
             </label>
           </div>
@@ -1545,7 +1564,7 @@ export function GuestAccountPage({
             </p>
           ) : null}
           <button type="submit" className="gs-btn primary" disabled={accountBusy}>
-            {accountBusy ? 'Opening…' : 'Open POS account'}
+            {accountBusy ? 'Opening…' : 'Open my account'}
           </button>
         </form>
       ) : null}
@@ -1586,7 +1605,7 @@ export function GuestAccountPage({
       {tab === 'profile' ? (
         <div className="gs-account-card gs-profile-grid">
           {uryOrdering && !signedIn ? (
-            <p className="gs-muted">Open your POS account above to see your profile here.</p>
+            <p className="gs-muted">Open your account above to see your profile here.</p>
           ) : (
             <>
               <div>
@@ -1621,7 +1640,7 @@ export function GuestAccountPage({
             <p className="gs-muted">
               {signedIn
                 ? <>Orders placed from this website account for <strong>{profile.name || profile.phone}</strong> (Draft / Unbilled / Paid).</>
-                : 'Open your POS account to see only orders placed from this website.'}
+                : 'Open your account to see the orders you placed on this website.'}
             </p>
           ) : null}
           {uryOrdering && !signedIn ? (
@@ -1650,7 +1669,7 @@ export function GuestAccountPage({
                 {uryOrdering
                   ? signedIn
                     ? 'No website orders for this account yet. Place a takeaway or scan a table QR.'
-                    : 'Open your POS account above to load your orders.'
+                    : 'Open your account above to see your orders.'
                   : 'No orders yet. Start a table or takeaway order.'}
               </p>
             ) : null}

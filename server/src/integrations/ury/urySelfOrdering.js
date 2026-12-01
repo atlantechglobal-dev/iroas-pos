@@ -394,6 +394,8 @@ export async function submitGuestOrder(tenant, input = {}) {
   const guestPhone = String(input.guestPhone ?? '').replace(/[^\d+]/g, '').slice(0, 20)
   if (!guestName) throw new GuestOrderError('invalid_name', 'Enter your name.')
   if (guestPhone.replace(/\D/g, '').length < 7) throw new GuestOrderError('invalid_phone', 'Enter a valid phone number.')
+  const guestEmail = String(input.guestEmail ?? '').trim().toLowerCase().slice(0, 200)
+  if (guestEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(guestEmail)) throw new GuestOrderError('invalid_email', 'That email address does not look right.')
   const availability = await sellableByCode(tenant.client, {
     posProfile: tenant.posProfile,
     branch: tenant.branch,
@@ -435,9 +437,9 @@ export async function submitGuestOrder(tenant, input = {}) {
       row = update(row.id, { status: 'submitting', ury_session: null, error_code: null, error_message: null })
     } else {
       db.prepare(
-        `INSERT INTO ury_guest_orders (restaurant_id, submission_id, request_hash, status, guest_name, guest_phone, ury_table)
-         VALUES (?, ?, ?, 'submitting', ?, ?, ?)`,
-      ).run(tenant.restaurantId, submissionId, requestHash, guestName, guestPhone, table)
+        `INSERT INTO ury_guest_orders (restaurant_id, submission_id, request_hash, status, guest_name, guest_phone, guest_email, ury_table)
+         VALUES (?, ?, ?, 'submitting', ?, ?, ?, ?)`,
+      ).run(tenant.restaurantId, submissionId, requestHash, guestName, guestPhone, guestEmail || null, table)
       row = getRow(tenant.restaurantId, submissionId)
     }
     let result = await openSessionAndAdd(tenant, row, items)

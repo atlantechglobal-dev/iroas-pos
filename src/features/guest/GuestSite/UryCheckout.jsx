@@ -92,6 +92,7 @@ export default function UryCheckout({
   const savedAccount = loadGuestAccount(slug)
   const [guestName, setGuestName] = useState(() => savedAccount?.name || '')
   const [guestPhone, setGuestPhone] = useState(() => savedAccount?.phone || '')
+  const [guestEmail, setGuestEmail] = useState(() => savedAccount?.email || '')
   const [saved, setSaved] = useState(() => loadSaved(slug))
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -193,6 +194,10 @@ export default function UryCheckout({
       setError('Please enter your name and a phone number so the restaurant can reach you.')
       return
     }
+    if (guestEmail.trim() && !/^[^@s]+@[^@s]+.[^@s]+$/.test(guestEmail.trim())) {
+      setError('That email address does not look right.')
+      return
+    }
     if (service === 'dinein' && !table?.name) {
       setError('Choose a free table for dine-in.')
       return
@@ -203,6 +208,7 @@ export default function UryCheckout({
         items,
         guestName: guestName.trim(),
         guestPhone: guestPhone.trim(),
+        guestEmail: guestEmail.trim(),
         tableName: table.name,
       }
       persist({ ...base, status: 'sending' })
@@ -212,6 +218,7 @@ export default function UryCheckout({
           table: table.name,
           guestName: base.guestName,
           guestPhone: base.guestPhone,
+          guestEmail: base.guestEmail,
           items,
           pax: 1,
         })
@@ -240,6 +247,7 @@ export default function UryCheckout({
         saveGuestAccount(slug, {
           name: data.customerName || base.guestName,
           phone: base.guestPhone,
+          email: base.guestEmail,
           customerId: data.customer || '',
         })
         setError('')
@@ -259,6 +267,7 @@ export default function UryCheckout({
       items,
       guestName: guestName.trim(),
       guestPhone: guestPhone.trim(),
+      guestEmail: guestEmail.trim(),
       ...(table?.code ? { tableCode: table.code } : {}),
     }
     persist({ ...base, status: 'sending' })
@@ -276,7 +285,7 @@ export default function UryCheckout({
     if (!saved?.submissionId) return
     setBusy(true)
     setError('')
-    const { submissionId, items, guestName: name, guestPhone: phone, tableCode } = saved
+    const { submissionId, items, guestName: name, guestPhone: phone, guestEmail: email, tableCode } = saved
     try {
       applyResult(
         saved,
@@ -285,6 +294,7 @@ export default function UryCheckout({
           items,
           guestName: name,
           guestPhone: phone,
+          guestEmail: email || '',
           ...(tableCode ? { tableCode } : {}),
         }),
       )
@@ -739,8 +749,18 @@ export default function UryCheckout({
                     onChange={(e) => setGuestPhone(e.target.value)}
                     autoComplete="tel"
                     inputMode="tel"
-                    placeholder="+91…"
+                    placeholder="+27…"
                     required
+                  />
+                </label>
+                <label className="span-2">
+                  Email (for your order confirmation)
+                  <input
+                    type="email"
+                    value={guestEmail}
+                    onChange={(e) => setGuestEmail(e.target.value)}
+                    autoComplete="email"
+                    placeholder="you@example.com"
                   />
                 </label>
               </div>
