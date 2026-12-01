@@ -98,6 +98,8 @@ def _clean_components(components, branch):
             continue
         if item not in on_menu or item in bundles:
             frappe.throw(_("Choose items from your menu for the combo."))
+        if cint(frappe.db.get_value("Item", item, "disabled")):
+            frappe.throw(_("{0} is switched off in the POS, so it cannot be in a combo.").format(item))
         if qty <= 0 or qty > MAX_QTY:
             frappe.throw(_("Enter a quantity between 1 and {0}.").format(MAX_QTY))
         merged[item] = merged.get(item, 0) + qty
