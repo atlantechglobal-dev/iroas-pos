@@ -18,8 +18,8 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Invalid or expired session.' })
   }
   // Sessions issued before a password change or "sign out everywhere" carry an older version.
-  const row = db.prepare('SELECT token_version FROM users WHERE id = ?').get(payload.id)
-  if (!row || (payload.tv ?? 0) !== row.token_version) {
+  const row = db.prepare('SELECT token_version, disabled FROM users WHERE id = ?').get(payload.id)
+  if (!row || row.disabled === 1 || (payload.tv ?? 0) !== row.token_version) {
     return res.status(401).json({ error: 'Your session has ended. Please sign in again.' })
   }
   req.user = payload

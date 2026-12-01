@@ -75,7 +75,8 @@
   color: #4083b3;
 }
 
-.tenant-review-status.is-rejected {
+.tenant-review-status.is-rejected,
+.tenant-review-status.is-suspended {
   background: #fbe4e2;
   color: #d3453b;
 }

@@ -25,6 +25,7 @@ const STATUS_COPY = {
   onboarding: 'Onboarding',
   live: 'Approved & live',
   rejected: 'Rejected',
+  suspended: 'Suspended',
 }
 
 function parseHours(raw) {
@@ -93,6 +94,8 @@ export function TenantReviewDrawer({
   const [rejectReason, setRejectReason] = useState('')
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteName, setDeleteName] = useState('')
+  const [suspendOpen, setSuspendOpen] = useState(false)
+  const [suspendReason, setSuspendReason] = useState('')
   const [busy, setBusy] = useState('')
   const [progress, setProgress] = useState(null)
 
@@ -265,6 +268,35 @@ export function TenantReviewDrawer({
     }
   }
 
+  const handleSuspend = async () => {
+    setBusy('suspend')
+    try {
+      await api.adminSuspendTenant(tenantId, suspendReason.trim())
+      toast.success(`${form.name || 'Business'} suspended. The owner was emailed.`)
+      setSuspendOpen(false)
+      await load(tenantId)
+      onChanged?.()
+    } catch (err) {
+      toast.error(err.message || 'Unable to suspend.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const handleReactivate = async () => {
+    setBusy('reactivate')
+    try {
+      await api.adminReactivateTenant(tenantId)
+      toast.success(`${form.name || 'Business'} is live again.`)
+      await load(tenantId)
+      onChanged?.()
+    } catch (err) {
+      toast.error(err.message || 'Unable to reactivate.')
+    } finally {
+      setBusy('')
+    }
+  }
+
   const handleDelete = async () => {
     setBusy('delete')
     try {
@@ -357,6 +389,18 @@ export function TenantReviewDrawer({
                       ? `Approved by ${approvedByLabel}`
                       : 'Published for customers'}
                     {approvedAtLabel ? ` · ${approvedAtLabel}` : ''}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+
+            {tenant.status === 'suspended' ? (
+              <div className="tenant-review-approve-banner is-rejected">
+                <div>
+                  <strong>Suspended</strong>
+                  <span>
+                    Website and online ordering are offline and the owner cannot sign in.
+                    {tenant.rejectionReason ? ` Reason: ${tenant.rejectionReason}` : ''}
                   </span>
                 </div>
               </div>
@@ -588,6 +632,30 @@ export function TenantReviewDrawer({
               </div>
             )}
 
+            {suspendOpen && (
+              <div className="tenant-review-modal" role="dialog" aria-label="Suspend business">
+                <div className="tenant-review-modal-card">
+                  <h3>Suspend {tenant.name}?</h3>
+                  <p>Their website and online ordering go offline, and the owner and team are signed out. You can reactivate any time. The owner gets an email with the reason.</p>
+                  <textarea
+                    value={suspendReason}
+                    onChange={(e) => setSuspendReason(e.target.value)}
+                    placeholder="Reason, e.g. Subscription payment overdue"
+                    rows={3}
+                    maxLength={300}
+                  />
+                  <div className="tenant-review-dialog-actions">
+                    <button type="button" onClick={() => setSuspendOpen(false)}>
+                      Cancel
+                    </button>
+                    <button type="button" className="is-danger" disabled={busy === 'suspend'} onClick={handleSuspend}>
+                      {busy === 'suspend' ? 'Suspending…' : 'Suspend'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {deleteOpen && (
               <div className="tenant-review-modal" role="dialog" aria-label="Delete tenant">
                 <div className="tenant-review-modal-card">
@@ -625,6 +693,20 @@ export function TenantReviewDrawer({
                   </button>
                 )}
               </div>
+              {tenant.status === 'live' && mayApprove ? (
+                <div className="tenant-review-footer-right">
+                  <button type="button" className="is-danger-text" onClick={() => setSuspendOpen(true)}>
+                    Suspend business
+                  </button>
+                </div>
+              ) : null}
+              {tenant.status === 'suspended' && mayApprove ? (
+                <div className="tenant-review-footer-right">
+                  <button type="button" className="is-primary" disabled={busy === 'reactivate'} onClick={handleReactivate}>
+                    {busy === 'reactivate' ? 'Reactivating…' : 'Reactivate'}
+                  </button>
+                </div>
+              ) : null}
               {tenant.status === 'pending_approval' && isAccountApproval && mayApprove ? (
                 <div className="tenant-review-footer-right">
                   <button type="button" onClick={() => setRejectOpen(true)}>

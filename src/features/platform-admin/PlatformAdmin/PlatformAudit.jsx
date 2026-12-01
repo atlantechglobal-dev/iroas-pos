@@ -79,7 +79,7 @@ function PlatformAudit() {
                 <tr key={row.id}>
                   <td data-label="When">{formatWhen(row.createdAt)}</td>
                   <td data-label="Action">
-                    <strong>{row.action}</strong>
+                    <strong>{row.label || row.action}</strong>
                     <small>
                       {[row.entityType, row.entityId].filter(Boolean).join(' · ') || '—'}
                     </small>

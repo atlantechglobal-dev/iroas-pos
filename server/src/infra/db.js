@@ -709,6 +709,7 @@ db.exec(`
   const cols = db.prepare('PRAGMA table_info(ury_guest_orders)').all()
   if (!cols.some((c) => c.name === 'ury_table')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN ury_table TEXT')
   if (!cols.some((c) => c.name === 'ury_customer')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN ury_customer TEXT')
+  if (!cols.some((c) => c.name === 'guest_email')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN guest_email TEXT')
 }
 
 // Account security: token_version invalidates older sessions, two_factor = email code at sign-in.
@@ -717,6 +718,7 @@ db.exec(`
   if (!cols.some((c) => c.name === 'token_version')) db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0')
   if (!cols.some((c) => c.name === 'two_factor')) db.exec('ALTER TABLE users ADD COLUMN two_factor INTEGER NOT NULL DEFAULT 0')
   if (!cols.some((c) => c.name === 'password_changed_at')) db.exec('ALTER TABLE users ADD COLUMN password_changed_at TEXT')
+  if (!cols.some((c) => c.name === 'disabled')) db.exec('ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0')
 }
 db.exec(`
   CREATE TABLE IF NOT EXISTS login_events (
@@ -943,6 +945,31 @@ db.exec(`
       ]),
       3,
     )
+  }
+}
+
+// Allow status 'suspended' by rebuilding restaurants from its own current schema (keeps every column and index).
+{
+  const current = db.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'restaurants'`).get()?.sql || ''
+  const list = "'onboarding', 'pending_approval', 'live', 'rejected', 'deleted'"
+  if (current.includes(list) && !current.includes("'suspended'")) {
+    const indexes = db
+      .prepare(`SELECT sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'restaurants' AND sql IS NOT NULL`)
+      .all()
+      .map((r) => r.sql)
+    const cols = db.prepare('PRAGMA table_info(restaurants)').all().map((c) => `"${c.name}"`).join(', ')
+    const next = current
+      .replace(list, `${list}, 'suspended'`)
+      .replace(/^CREATE TABLE\s+("?restaurants"?)/i, 'CREATE TABLE restaurants__suspend_mig')
+    db.pragma('foreign_keys = OFF')
+    db.transaction(() => {
+      db.exec(next)
+      db.exec(`INSERT INTO restaurants__suspend_mig (${cols}) SELECT ${cols} FROM restaurants`)
+      db.exec('DROP TABLE restaurants')
+      db.exec('ALTER TABLE restaurants__suspend_mig RENAME TO restaurants')
+      for (const sql of indexes) db.exec(sql)
+    })()
+    db.pragma('foreign_keys = ON')
   }
 }
 

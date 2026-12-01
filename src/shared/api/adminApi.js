@@ -24,6 +24,8 @@ export const adminApi = {
     apiRequest(`/admin/tenants/${id}/approve`, { method: 'POST', body: { checks } }),
   rejectTenant: (id, reason) =>
     apiRequest(`/admin/tenants/${id}/reject`, { method: 'POST', body: { reason } }),
+  suspendTenant: (id, reason) => apiRequest(`/admin/tenants/${id}/suspend`, { method: 'POST', body: { reason } }),
+  reactivateTenant: (id) => apiRequest(`/admin/tenants/${id}/reactivate`, { method: 'POST' }),
   deleteTenant: (id, confirmName) =>
     apiRequest(`/admin/tenants/${id}`, { method: 'DELETE', body: { confirmName } }),
   identities: ({ search = '', status = '', category = '' } = {}) => {
@@ -88,6 +90,7 @@ export const adminApi = {
   health: () => apiRequest('/admin/health'),
   staff: () => apiRequest('/admin/staff'),
   createStaff: (payload) => apiRequest('/admin/staff', { method: 'POST', body: payload }),
+  setStaffDisabled: (id, disabled) => apiRequest(`/admin/staff/${id}`, { method: 'PATCH', body: { disabled } }),
   professionalCard: () => apiRequest('/admin/professional-card'),
   saveProfessionalCard: (payload) =>
     apiRequest('/admin/professional-card', { method: 'PUT', body: payload }),

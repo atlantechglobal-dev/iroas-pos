@@ -58,6 +58,7 @@ import {
 import {
   appendPlatformAudit,
   createPlatformStaff,
+  setPlatformStaffDisabled,
   getAdminBusinessCard,
   getPlatformHealth,
   listFeatureFlags,
@@ -472,7 +473,7 @@ router.delete('/tenants/:id', (req, res) => {
     return res.status(404).json({ error: 'Tenant not found.' })
   }
   if (restaurant.status === 'live') {
-    return res.status(400).json({ error: 'Unpublish a live tenant before deleting it.' })
+    return res.status(400).json({ error: 'Suspend a live business before deleting it.' })
   }
 
   const confirmName = String(req.body?.confirmName || '').trim().toLowerCase()
@@ -499,6 +500,47 @@ router.delete('/tenants/:id', (req, res) => {
   })
 
   res.json({ ok: true })
+})
+
+/** Pausing hides the public site (it only serves live tenants) and signs the owner and team out. */
+router.post('/tenants/:id/suspend', (req, res) => {
+  const restaurant = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(req.params.id)
+  if (!restaurant || restaurant.status === 'deleted') return res.status(404).json({ error: 'Tenant not found.' })
+  if (restaurant.status !== 'live') return res.status(400).json({ error: 'Only live businesses can be suspended.' })
+  const reason = String(req.body?.reason || '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  db.prepare(`UPDATE restaurants SET status = 'suspended', rejection_reason = ?, updated_at = datetime('now') WHERE id = ?`).run(reason || null, restaurant.id)
+  db.prepare(
+    `UPDATE users SET token_version = COALESCE(token_version, 0) + 1
+     WHERE id = ? OR id IN (SELECT user_id FROM restaurant_members WHERE restaurant_id = ?)`,
+  ).run(restaurant.owner_id, restaurant.id)
+  appendTenantEvent({ restaurantId: restaurant.id, action: 'suspend', previousStatus: 'live', newStatus: 'suspended', note: reason || 'Suspended by admin', changedBy: req.user.id })
+  auditFromReq(req, 'tenant.suspend', 'tenant', restaurant.id, [restaurant.name, reason].filter(Boolean).join(' — '))
+  const owner = db.prepare('SELECT email, name FROM users WHERE id = ?').get(restaurant.owner_id)
+  if (owner?.email) {
+    queueEmail({
+      to: owner.email,
+      subject: `${restaurant.name || 'Your business'} is paused on IROAS`,
+      body: [
+        `Hi ${owner.name || 'there'},`,
+        '',
+        `${restaurant.name || 'Your business'} has been paused on IROAS. Your website and online ordering are offline for now.`,
+        ...(reason ? [`Reason: ${reason}`] : []),
+        '',
+        'Please contact IROAS support to restore access.',
+      ].join('\n'),
+    })
+  }
+  res.json({ ok: true, status: 'suspended' })
+})
+
+router.post('/tenants/:id/reactivate', (req, res) => {
+  const restaurant = db.prepare('SELECT * FROM restaurants WHERE id = ?').get(req.params.id)
+  if (!restaurant || restaurant.status !== 'suspended') return res.status(400).json({ error: 'This business is not suspended.' })
+  db.prepare(`UPDATE restaurants SET status = 'live', rejection_reason = NULL, updated_at = datetime('now') WHERE id = ?`).run(restaurant.id)
+  appendTenantEvent({ restaurantId: restaurant.id, action: 'reactivate', previousStatus: 'suspended', newStatus: 'live', note: 'Reactivated by admin', changedBy: req.user.id })
+  auditFromReq(req, 'tenant.reactivate', 'tenant', restaurant.id, restaurant.name || '')
+  createNotification({ userId: restaurant.owner_id, type: 'restaurant', title: 'Your business is live again', body: `${restaurant.name || 'Your business'} is back online.`, meta: { restaurantId: restaurant.id, status: 'live' } })
+  res.json({ ok: true, status: 'live' })
 })
 
 router.patch('/tenants/:id/status', (req, res) => {
@@ -1143,6 +1185,18 @@ router.post('/staff', (req, res) => {
     res.status(201).json({ ok: true, user, staff: listPlatformStaff() })
   } catch (err) {
     res.status(err.status || 400).json({ error: err.message || 'Unable to create staff user.' })
+  }
+})
+
+router.patch('/staff/:id', (req, res) => {
+  try {
+    const disabled = Boolean(req.body?.disabled)
+    const staff = setPlatformStaffDisabled(req.user.id, Number(req.params.id), disabled)
+    const target = staff.find((s) => s.id === Number(req.params.id))
+    auditFromReq(req, disabled ? 'staff.disable' : 'staff.enable', 'user', req.params.id, target?.email || '')
+    res.json({ ok: true, staff })
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || 'Could not update this account.' })
   }
 })
 

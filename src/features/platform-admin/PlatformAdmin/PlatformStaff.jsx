@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react'
 import { DashboardLayout } from '@/shared/ui/layout/DashboardLayout'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
 import { api } from '@/shared/lib/api'
+import { useAuth } from '@/shared/hooks/useAuth'
 import { isValidMobile } from '@/shared/utils/validation'
 import '@/features/platform-admin/PlatformAdmin/PlatformAdmin.css'
 import '@/features/platform-admin/PlatformAdmin/PlatformAdminExtra.css'
 
 function PlatformStaff() {
   const toast = useToast()
+  const me = useAuth().user
+  const [busyId, setBusyId] = useState(null)
   const [staff, setStaff] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '', role: 'admin' })
   const [phoneError, setPhoneError] = useState('')
 
   const load = () => {
@@ -43,13 +46,26 @@ function PlatformStaff() {
     try {
       await api.adminCreateStaff(form)
       toast.success('Staff account created')
-      setForm({ name: '', email: '', password: '', phone: '' })
+      setForm({ name: '', email: '', password: '', phone: '', role: 'admin' })
       setPhoneError('')
       load()
     } catch (err) {
       toast.error(err.message || 'Unable to create staff.')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const toggle = async (row) => {
+    setBusyId(row.id)
+    try {
+      const { staff: rows } = await api.adminSetStaffDisabled(row.id, !row.disabled)
+      setStaff(rows || [])
+      toast.success(row.disabled ? `${row.name} can sign in again.` : `${row.name} can no longer sign in.`)
+    } catch (err) {
+      toast.error(err.message || 'Could not update this account.')
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -64,12 +80,12 @@ function PlatformStaff() {
         <div>
           <div className="page-label">SYSTEM</div>
           <h1>Platform staff</h1>
-          <p>Super admin accounts that can operate the IROAS console.</p>
+          <p>People who can sign in to this IROAS console. Super admins can change everything; onboarding specialists can review and help customers.</p>
         </div>
       </div>
 
       <section className="tenants-card" style={{ marginBottom: 20, padding: 20 }}>
-        <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>Invite platform staff</h2>
+        <h2 style={{ margin: '0 0 12px', fontSize: 16 }}>Add a staff account</h2>
         <form
           onSubmit={create}
           className="pa-invite-form"
@@ -127,6 +143,18 @@ function PlatformStaff() {
               </p>
             ) : null}
           </div>
+          <select
+            value={form.role}
+            aria-label="Role"
+            onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+            style={{ height: 42, borderRadius: 12, border: '1px solid var(--border)', padding: '0 12px', background: '#fff', font: 'inherit' }}
+          >
+            <option value="admin">Super Admin</option>
+            <option value="specialist">Onboarding Specialist</option>
+          </select>
+          <p style={{ margin: 0, alignSelf: 'center', fontSize: 12.5, color: 'var(--muted)' }}>
+            Share the temporary password privately. They can change it under Settings → Security after signing in.
+          </p>
           <button className="new-tenant" type="submit" disabled={saving} style={{ gridColumn: '1 / -1', width: 'fit-content' }}>
             {saving ? 'Creating…' : 'Create account'}
           </button>
@@ -136,7 +164,7 @@ function PlatformStaff() {
       <section className="tenants-card">
         <div className="card-header">
           <div>
-            <h2>Admins</h2>
+            <h2>Staff accounts</h2>
             <span>{loading ? 'Loading…' : `${staff.length} accounts`}</span>
           </div>
         </div>
@@ -149,6 +177,8 @@ function PlatformStaff() {
                 <th>ROLE</th>
                 <th>PHONE</th>
                 <th>CREATED</th>
+                <th>STATUS</th>
+                <th aria-label="Actions" />
               </tr>
             </thead>
             <tbody>
@@ -168,6 +198,18 @@ function PlatformStaff() {
                           year: 'numeric',
                         })
                       : '—'}
+                  </td>
+                  <td>
+                    <span className={`status ${row.disabled ? 'suspended-status' : 'active-status'}`}>{row.disabled ? 'Off' : 'Active'}</span>
+                  </td>
+                  <td>
+                    {row.id === me?.id ? (
+                      <span style={{ fontSize: 12.5, color: 'var(--muted-2)' }}>You</span>
+                    ) : (
+                      <button type="button" className="impersonate" disabled={busyId === row.id} onClick={() => toggle(row)}>
+                        {row.disabled ? 'Turn on' : 'Turn off'}
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}

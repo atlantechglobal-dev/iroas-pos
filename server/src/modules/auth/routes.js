@@ -28,7 +28,7 @@ import {
 import { listBusinessCategories } from '../../services/businessCategories.js'
 import { sendSignupReviewEmails } from '../../services/onboardingMessaging.js'
 import { OAuth2Client } from 'google-auth-library'
-import { TeamError, acceptInvite, accessFor, describeInvite } from '../../services/team.js'
+import { TeamError, acceptInvite, accessFor, describeInvite, restaurantForUser } from '../../services/team.js'
 import { recordAudit } from '../../services/tenantAudit.js'
 import { SecurityError, changePassword, recordLogin, securityOverview, setTwoFactor, signOutEverywhere, startTwoFactor, verifyTwoFactor } from '../../services/accountSecurity.js'
 
@@ -371,6 +371,14 @@ router.post('/signup', async (req, res) => {
 
 /** Issues the session, or starts the email-code step when two-step sign-in is on. */
 async function finishSignIn(req, res, user, method) {
+  if (user.disabled === 1) {
+    recordLogin(req, { userId: user.id, email: user.email, method, success: false, reason: 'disabled' })
+    return res.status(403).json({ code: 'account_disabled', error: 'This account has been turned off. Contact your IROAS administrator.' })
+  }
+  if (user.role !== 'admin' && restaurantForUser(user.id)?.status === 'suspended') {
+    recordLogin(req, { userId: user.id, email: user.email, method, success: false, reason: 'suspended' })
+    return res.status(403).json({ code: 'account_suspended', error: 'This business is paused on IROAS. Please contact IROAS support.' })
+  }
   if (user.two_factor === 1) {
     try {
       const challenge = await startTwoFactor(user)

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { TenantReviewDrawer } from '@/shared/ui/admin/TenantReviewDrawer'
 import { DashboardLayout } from '@/shared/ui/layout/DashboardLayout'
 import { useDebounce } from '@/shared/hooks/useDebounce'
 import { useToast } from '@/shared/ui/feedback/ToastProvider'
@@ -13,6 +14,7 @@ const STATUS_LABEL = {
   onboarding: 'Onboarding',
   pending_approval: 'Awaiting approval',
   rejected: 'Rejected',
+  suspended: 'Suspended',
 }
 
 const STATUS_CLASS = {
@@ -20,23 +22,36 @@ const STATUS_CLASS = {
   onboarding: 'trial-status',
   pending_approval: 'past-status',
   rejected: 'suspended-status',
+  suspended: 'suspended-status',
 }
+
+const FILTERS = [
+  ['', 'All'],
+  ['live', 'Live'],
+  ['onboarding', 'Onboarding'],
+  ['pending_approval', 'Awaiting approval'],
+  ['suspended', 'Suspended'],
+  ['rejected', 'Rejected'],
+]
 
 const LIST_TITLE = {
   live: 'Live tenants',
   onboarding: 'In onboarding',
   rejected: 'Rejected accounts',
   pending_approval: 'Awaiting approval',
+  suspended: 'Suspended businesses',
 }
 
 function PlatformCustomers() {
   const toast = useToast()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const status = params.get('status') || ''
   const [search, setSearch] = useState(() => params.get('q') || '')
   const debounced = useDebounce(search, 250)
   const [tenants, setTenants] = useState([])
   const [loading, setLoading] = useState(true)
+  const [reviewId, setReviewId] = useState(() => Number(params.get('open')) || null)
+  const [reloadKey, setReloadKey] = useState(0)
 
   useEffect(() => {
     setSearch(params.get('q') || '')
@@ -52,7 +67,14 @@ function PlatformCustomers() {
         toast.error(err.message || 'Unable to load customers.')
       })
       .finally(() => setLoading(false))
-  }, [debounced, status, toast])
+  }, [debounced, status, toast, reloadKey])
+
+  const setStatus = (next) => {
+    const p = new URLSearchParams(params)
+    if (next) p.set('status', next)
+    else p.delete('status')
+    setParams(p, { replace: true })
+  }
 
   const stats = useMemo(() => {
     const owners = new Set(tenants.map((t) => t.owner_email || t.owner_name).filter(Boolean))
@@ -125,6 +147,14 @@ function PlatformCustomers() {
           </label>
         </div>
 
+        <div className="pc-filters" role="tablist" aria-label="Filter by status">
+          {FILTERS.map(([value, label]) => (
+            <button key={value || 'all'} type="button" role="tab" aria-selected={status === value} className={status === value ? 'is-active' : ''} onClick={() => setStatus(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
         {loading ? (
           <p className="pa-empty">Loading customers…</p>
         ) : tenants.length === 0 ? (
@@ -148,11 +178,12 @@ function PlatformCustomers() {
                   <th>Plan</th>
                   <th>Status</th>
                   <th>Setup</th>
+                  <th aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {tenants.map((row) => (
-                  <tr key={row.id}>
+                  <tr key={row.id} className="is-clickable" tabIndex={0} onClick={() => setReviewId(row.id)} onKeyDown={(e) => { if (e.key === 'Enter') setReviewId(row.id) }}>
                     <td>
                       <strong>{row.name || '—'}</strong>
                       <div style={{ color: 'var(--muted)', fontSize: 12 }}>
@@ -163,12 +194,19 @@ function PlatformCustomers() {
                     <td>{row.owner_email || '—'}</td>
                     <td>{String(row.plan || 'starter')}</td>
                     <td>
-                      <span className={STATUS_CLASS[row.status] || 'trial-status'}>
+                      <span className={`status ${STATUS_CLASS[row.status] || 'trial-status'}`}>
                         {STATUS_LABEL[row.status] || row.status}
                       </span>
                     </td>
                     <td>
-                      <OnboardingChip done={row.onboardingDone} total={row.onboardingTotal} />
+                      {row.status === 'live' || row.status === 'suspended' ? (
+                        <span className="pc-muted">Done</span>
+                      ) : (
+                        <OnboardingChip done={row.onboardingDone} total={row.onboardingTotal} />
+                      )}
+                    </td>
+                    <td>
+                      <span className="pc-open">Open ›</span>
                     </td>
                   </tr>
                 ))}
@@ -177,6 +215,14 @@ function PlatformCustomers() {
           </div>
         )}
       </section>
+
+      {reviewId ? (
+        <TenantReviewDrawer
+          tenantId={reviewId}
+          onClose={() => setReviewId(null)}
+          onChanged={() => setReloadKey((k) => k + 1)}
+        />
+      ) : null}
     </DashboardLayout>
   )
 }

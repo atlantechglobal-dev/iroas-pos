@@ -164,6 +164,8 @@ export const api = {
   adminApproveTenant: adminApi.approveTenant,
   adminRejectTenant: adminApi.rejectTenant,
   adminDeleteTenant: adminApi.deleteTenant,
+  adminSuspendTenant: adminApi.suspendTenant,
+  adminReactivateTenant: adminApi.reactivateTenant,
   adminIdentities: adminApi.identities,
   adminIdentity: adminApi.identity,
   adminIdentityNote: adminApi.identityNote,
@@ -196,6 +198,7 @@ export const api = {
   adminHealth: adminApi.health,
   adminStaff: adminApi.staff,
   adminCreateStaff: adminApi.createStaff,
+  adminSetStaffDisabled: adminApi.setStaffDisabled,
   adminProfessionalCard: adminApi.professionalCard,
   adminSaveProfessionalCard: adminApi.saveProfessionalCard,
 

@@ -867,19 +867,24 @@
 
 .platform-admin-page.business-card-page .dbc-workspace {
   display: grid;
-  grid-template-columns: minmax(300px, 440px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
-  align-items: start;
   width: 100%;
   min-width: 0;
 }
 
 .platform-admin-page.business-card-page .dbc-preview {
   min-width: 0;
-  position: sticky;
-  top: 88px;
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(300px, 480px) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+@media (max-width: 860px) {
+  .platform-admin-page.business-card-page .dbc-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .platform-admin-page.business-card-page .dbc-preview .bcv-card {
@@ -2148,4 +2153,118 @@
     font-size: 13.5px;
     line-height: 1.45;
   }
+}
+
+/* Customers directory */
+.platform-customers-page .pc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 22px 16px;
+}
+
+.platform-customers-page .pc-filters button {
+  border: 1px solid var(--border);
+  background: #fff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.platform-customers-page .pc-filters button.is-active {
+  background: var(--green-soft);
+  border-color: transparent;
+  color: var(--green-text);
+}
+
+.platform-customers-page tr.is-clickable {
+  cursor: pointer;
+}
+
+.platform-customers-page tr.is-clickable:focus-visible td {
+  background: #f3f1ea;
+  outline: none;
+}
+
+.platform-customers-page .pc-open {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--green-text);
+  white-space: nowrap;
+}
+
+.platform-customers-page .pc-muted {
+  font-size: 12.5px;
+  color: var(--muted-2);
+}
+
+@media (max-width: 720px) {
+  .platform-customers-page table th:nth-child(2),
+  .platform-customers-page table td:nth-child(2),
+  .platform-customers-page table th:nth-child(3),
+  .platform-customers-page table td:nth-child(3),
+  .platform-customers-page table th:nth-child(4),
+  .platform-customers-page table td:nth-child(4),
+  .platform-customers-page table th:nth-child(6),
+  .platform-customers-page table td:nth-child(6) {
+    display: none;
+  }
+
+  .platform-customers-page th,
+  .platform-customers-page td {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+/* Dashboard: newest businesses */
+.platform-admin-page .pa-recent-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+}
+
+.platform-admin-page .pa-recent-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.platform-admin-page .pa-recent-list li:first-child button {
+  border-top: 0;
+}
+
+.platform-admin-page .pa-recent-name {
+  min-width: 0;
+  display: grid;
+}
+
+.platform-admin-page .pa-recent-name strong,
+.platform-admin-page .pa-recent-name small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-admin-page .pa-recent-name small {
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+.platform-admin-page .stat-ico svg {
+  display: block;
 }

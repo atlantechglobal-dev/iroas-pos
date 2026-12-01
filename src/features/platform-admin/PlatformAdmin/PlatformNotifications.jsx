@@ -110,12 +110,12 @@ function PlatformNotifications() {
 
   const openItem = (item) => {
     const tenantId = item.meta?.tenantId || item.meta?.restaurantId
-    if (item.type === 'approval') {
-      navigate(tenantId ? `${ROUTES.PLATFORM_ACCOUNT_APPROVE}/${tenantId}` : ROUTES.PLATFORM_ACCOUNT_APPROVE)
+    if (String(item.id).startsWith('plan-') && tenantId) {
+      navigate(`${ROUTES.PLATFORM_CUSTOMERS}?open=${tenantId}`)
       return
     }
-    if (item.type === 'identity') {
-      navigate(ROUTES.PLATFORM_IDENTITIES)
+    if (item.type === 'approval') {
+      navigate(tenantId ? `${ROUTES.PLATFORM_ACCOUNT_APPROVE}/${tenantId}` : ROUTES.PLATFORM_ACCOUNT_APPROVE)
       return
     }
     if (item.type === 'audit') {

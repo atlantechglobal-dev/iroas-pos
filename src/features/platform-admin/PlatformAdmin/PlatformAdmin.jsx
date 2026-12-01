@@ -38,6 +38,14 @@ function formatRelative(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
+const RECENT_STATUS = {
+  live: ['Live', 'active-status'],
+  onboarding: ['In setup', 'trial-status'],
+  pending_approval: ['Awaiting', 'past-status'],
+  rejected: ['Rejected', 'suspended-status'],
+  suspended: ['Suspended', 'suspended-status'],
+}
+
 function PlatformAdmin() {
   const toast = useToast()
   const navigate = useNavigate()
@@ -163,29 +171,10 @@ function PlatformAdmin() {
     return items.slice(0, 4)
   }, [displayStats, health])
 
-  const statusGrid = useMemo(() => {
-    const buckets = {
-      live: tenants.filter((t) => t.status === 'live'),
-      awaiting: tenants.filter((t) => t.status === 'pending_approval'),
-      setup: tenants.filter((t) => t.status === 'onboarding'),
-      other: tenants.filter((t) => !['live', 'pending_approval', 'onboarding'].includes(t.status)),
-    }
-    const order = ['live', 'awaiting', 'setup', 'other']
-    const picked = []
-    let added = true
-    while (picked.length < 18 && added) {
-      added = false
-      for (const kind of order) {
-        const tenant = buckets[kind].shift()
-        if (!tenant) continue
-        picked.push({ kind, id: tenant.id })
-        added = true
-        if (picked.length === 18) break
-      }
-    }
-    while (picked.length < 18) picked.push({ kind: 'empty', id: null })
-    return picked.map((cell, i) => ({ n: i + 1, ...cell }))
-  }, [tenants])
+  const recentTenants = useMemo(
+    () => [...tenants].sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 6),
+    [tenants],
+  )
 
   const statusCounts = useMemo(
     () => ({
@@ -238,7 +227,7 @@ function PlatformAdmin() {
           aria-label="Live tenants"
         >
           <div className="stat-top">
-            <span className="stat-ico">▣</span>
+            <span className="stat-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l1.5-5h15L21 9" /><path d="M4 9v11h16V9" /><path d="M9 20v-6h6v6" /></svg></span>
             <span className="trend up">Live</span>
           </div>
           <div className="stat-number">{loading ? '—' : displayStats.activeTenants}</div>
@@ -252,7 +241,7 @@ function PlatformAdmin() {
           aria-label="In onboarding"
         >
           <div className="stat-top">
-            <span className="stat-ico">⌁</span>
+            <span className="stat-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
             <span className="trend up">Setup</span>
           </div>
           <div className="stat-number">{loading ? '—' : displayStats.onboardingTenants}</div>
@@ -266,7 +255,7 @@ function PlatformAdmin() {
           onClick={() => navigate(ROUTES.PLATFORM_ACCOUNT_APPROVE)}
         >
           <div className="stat-top">
-            <span className="stat-ico">◎</span>
+            <span className="stat-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6 7-6s7 2 7 6" /><path d="M19 8v6M16 11h6" /></svg></span>
             <span className="trend up">Signups</span>
           </div>
           <div className="stat-number">
@@ -282,7 +271,7 @@ function PlatformAdmin() {
           aria-label="Rejected"
         >
           <div className="stat-top">
-            <span className="stat-ico">⊘</span>
+            <span className="stat-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M9 9l6 6M15 9l-6 6" /></svg></span>
             <span className="trend down">{displayStats.rejectedTenants ? 'Sent back' : 'Clear'}</span>
           </div>
           <div className="stat-number">{loading ? '—' : displayStats.rejectedTenants ?? 0}</div>
@@ -541,39 +530,29 @@ function PlatformAdmin() {
         <section className="card">
           <div className="card-head">
             <div>
-              <h2>Tenant snapshot</h2>
+              <h2>Newest businesses</h2>
               <span>
-                {tenants.length} shown · {statusCounts.live} live
+                {statusCounts.live} live · {statusCounts.onboarding} in setup · {statusCounts.pending} awaiting
               </span>
             </div>
           </div>
-          <div className="floor-grid">
-            {statusGrid.map((cell) => (
-              <button
-                key={cell.n}
-                type="button"
-                className={`floor-cell tile-${cell.kind}`}
-                title={cell.id ? `Tenant #${cell.id}` : 'Empty'}
-                onClick={() => cell.id && setReviewTenantId(cell.id)}
-              >
-                {cell.n}
-              </button>
-            ))}
-          </div>
-          <div className="floor-legend">
-            <span>
-              <i className="dot tile-live" /> Live {statusCounts.live}
-            </span>
-            <span>
-              <i className="dot tile-awaiting" /> Awaiting {statusCounts.pending}
-            </span>
-            <span>
-              <i className="dot tile-setup" /> Setup {statusCounts.onboarding}
-            </span>
-            <span>
-              <i className="dot tile-other" /> Other {statusCounts.other}
-            </span>
-          </div>
+          {recentTenants.length ? (
+            <ul className="pa-recent-list">
+              {recentTenants.map((t) => (
+                <li key={t.id}>
+                  <button type="button" onClick={() => setReviewTenantId(t.id)}>
+                    <span className="pa-recent-name">
+                      <strong>{t.name || 'Untitled business'}</strong>
+                      <small>{t.owner_email || '—'}</small>
+                    </span>
+                    <span className={`status ${RECENT_STATUS[t.status]?.[1] || 'trial-status'}`}>{RECENT_STATUS[t.status]?.[0] || t.status}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="stat-foot" style={{ padding: '8px 0' }}>No businesses yet.</p>
+          )}
         </section>
       </div>
 

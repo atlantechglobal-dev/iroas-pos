@@ -602,6 +602,8 @@
 }
 
 .platform-admin-page .status {
+  display: inline-block;
+  white-space: nowrap;
   padding: 5px 11px;
   border-radius: 999px;
   font-size: 12px;
@@ -736,17 +738,6 @@
   background: #faf9f6;
 }
 
-.platform-admin-page td:last-child,
-.platform-admin-page th:last-child {
-  position: sticky;
-  right: 0;
-  background: #fff;
-  box-shadow: -8px 0 12px rgba(23, 23, 26, 0.04);
-}
-
-.platform-admin-page tbody tr:hover td:last-child {
-  background: #faf9f6;
-}
 
 .platform-admin-page .bottom-grid {
   display: grid;

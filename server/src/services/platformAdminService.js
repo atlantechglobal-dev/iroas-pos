@@ -18,6 +18,32 @@ export function appendPlatformAudit({
   ).run(actorId, actorEmail || null, action, entityType, entityId != null ? String(entityId) : null, detail || null)
 }
 
+export const AUDIT_LABELS = {
+  'admin.card.save': 'Professional card saved',
+  'flags.update': 'Feature flags changed',
+  'plans.create': 'Plan added',
+  'plans.update': 'Plan edited',
+  'plans.delete': 'Plan deleted',
+  'provisioning.request': 'POS site requested',
+  'provisioning.cancel': 'POS site request cancelled',
+  'settings.business_categories': 'Business categories saved',
+  'settings.business_categories.create': 'Business category added',
+  'settings.business_categories.delete': 'Business category removed',
+  'settings.business_categories.rename': 'Business category renamed',
+  'settings.email': 'Email settings changed',
+  'settings.google_auth': 'Google sign-in settings changed',
+  'settings.payment': 'Payment settings changed',
+  'settings.whatsapp': 'WhatsApp settings changed',
+  'staff.create': 'Staff account created',
+  'staff.disable': 'Staff account turned off',
+  'staff.enable': 'Staff account turned on',
+  'tenant.approve': 'Account approved',
+  'tenant.reject': 'Account rejected',
+  'tenant.suspend': 'Business suspended',
+  'tenant.reactivate': 'Business reactivated',
+  'tenant.update': 'Business details edited',
+}
+
 export function listPlatformAudit({ limit = 100 } = {}) {
   return db
     .prepare(
@@ -31,6 +57,7 @@ export function listPlatformAudit({ limit = 100 } = {}) {
     .map((row) => ({
       id: row.id,
       action: row.action,
+      label: AUDIT_LABELS[row.action] || row.action,
       entityType: row.entity_type,
       entityId: row.entity_id,
       detail: row.detail,
@@ -220,7 +247,7 @@ export function saveFeatureFlags(flags) {
 export function listPlatformStaff() {
   return db
     .prepare(
-      `SELECT id, name, email, phone, role, created_at
+      `SELECT id, name, email, phone, role, created_at, disabled
        FROM users WHERE role IN ('admin', 'specialist') ORDER BY created_at ASC`,
     )
     .all()
@@ -230,8 +257,22 @@ export function listPlatformStaff() {
       email: row.email,
       phone: row.phone || '',
       role: row.role,
+      disabled: row.disabled === 1,
       createdAt: row.created_at,
     }))
+}
+
+export function setPlatformStaffDisabled(actorId, userId, disabled) {
+  const fail = (message, status = 400) => Object.assign(new Error(message), { status })
+  const user = db.prepare("SELECT id, role FROM users WHERE id = ? AND role IN ('admin', 'specialist')").get(userId)
+  if (!user) throw fail('Staff account not found.', 404)
+  if (user.id === actorId) throw fail('You cannot turn off your own account.')
+  if (disabled && user.role === 'admin') {
+    const others = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND disabled = 0 AND id != ?").get(userId).n
+    if (!others) throw fail('Keep at least one active super admin.')
+  }
+  db.prepare('UPDATE users SET disabled = ?, token_version = token_version + 1 WHERE id = ?').run(disabled ? 1 : 0, userId)
+  return listPlatformStaff()
 }
 
 function readAdminCardsStore() {
@@ -515,11 +556,32 @@ export function listPlatformFeed({ limit = 40 } = {}) {
     })
   }
 
+  const planRows = db
+    .prepare(`SELECT id, name, settings_json FROM restaurants WHERE status != 'deleted' AND settings_json LIKE '%"planRequest"%'`)
+    .all()
+  for (const row of planRows) {
+    let request = null
+    try {
+      request = JSON.parse(row.settings_json || '{}').planRequest
+    } catch {
+      request = null
+    }
+    if (!request?.planName) continue
+    items.push({
+      id: `plan-${row.id}`,
+      type: 'approval',
+      title: `${row.name || 'A business'} wants the ${request.planName} plan`,
+      body: [request.by, request.note].filter(Boolean).join(' · ') || 'Plan change request',
+      createdAt: request.requestedAt || new Date().toISOString(),
+      meta: { tenantId: row.id },
+    })
+  }
+
   for (const entry of listPlatformAudit({ limit: 20 })) {
     items.push({
       id: `audit-${entry.id}`,
       type: 'audit',
-      title: entry.action,
+      title: AUDIT_LABELS[entry.action] || entry.action,
       body: entry.detail || [entry.entityType, entry.entityId].filter(Boolean).join(' '),
       createdAt: entry.createdAt,
       meta: { auditId: entry.id },
