@@ -88,10 +88,18 @@ export function ItemBarcodeModal({ item, onClose, onChanged }) {
     }
   }
 
-  const link = async () => {
-    const code = input.trim()
+  const [camera, setCamera] = useState(false)
+
+  const link = async (scanned) => {
+    const code = (typeof scanned === 'string' ? scanned : input).trim()
     if (!code) return
     if (await run(() => api.assignBarcode(item.code, code), 'Barcode linked.')) setInput('')
+  }
+
+  const onCameraCode = (code) => {
+    setCamera(false)
+    setInput(code)
+    link(code)
   }
 
   const print = () => {
@@ -119,11 +127,18 @@ export function ItemBarcodeModal({ item, onClose, onChanged }) {
 
       <label>
         Scan or type a barcode
-        <input autoFocus value={input} onChange={(e) => setInput(e.target.value)} placeholder="Scan with your barcode scanner" inputMode="numeric" />
+        <input autoFocus value={input} onChange={(e) => setInput(e.target.value)} placeholder="e.g. 6001234567890" inputMode="numeric" />
       </label>
+      <p className="pa-hint" style={{ marginTop: -6 }}>
+        Click in the box and scan the product with a USB or Bluetooth barcode scanner, tap “Scan with camera”, or type the number printed under the barcode.
+      </p>
+      {camera ? <CameraScanner onCode={onCameraCode} onError={(message) => { setError(message); setCamera(false) }} /> : null}
       <div className="pa-actions" style={{ marginBottom: 14 }}>
         <button type="submit" className="pa-btn is-primary" disabled={busy || !input.trim()}>
           Link barcode
+        </button>
+        <button type="button" className="pa-btn" disabled={busy} onClick={() => { setError(''); setCamera((on) => !on) }}>
+          {camera ? 'Stop camera' : 'Scan with camera'}
         </button>
         <button type="button" className="pa-btn" disabled={busy} onClick={() => run(() => api.generateBarcode(item.code), 'In-store barcode created.')}>
           Create in-store barcode
@@ -147,29 +162,51 @@ export function ItemBarcodeModal({ item, onClose, onChanged }) {
   )
 }
 
-function CameraScanner({ onCode, onError }) {
+function cameraErrorMessage(err) {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return 'The camera only works on the secure (https) site. Open the panel at https://www.iroasdigital.com.'
+  if (err?.name === 'NotAllowedError') return 'Camera access is blocked. Tap the lock icon next to the web address, allow Camera, then try again.'
+  if (err?.name === 'NotFoundError' || err?.name === 'OverconstrainedError') return 'No camera was found on this device. Use a barcode scanner or type the number.'
+  if (err?.name === 'NotReadableError') return 'Another app is using the camera. Close it and try again.'
+  return 'Could not open the camera. Use a barcode scanner or type the number.'
+}
+
+/** Reports a code once while it stays in view; showing it again after a short gap counts as a new scan. */
+export function CameraScanner({ onCode, onError }) {
   const videoRef = useRef(null)
   const handlers = useRef({ onCode, onError })
   handlers.current = { onCode, onError }
   useEffect(() => {
     let controls = null
     let stopped = false
+    let last = { text: '', seen: 0 }
     import('@zxing/browser')
       .then(async ({ BrowserMultiFormatReader }) => {
         if (stopped) return
         const reader = new BrowserMultiFormatReader()
-        controls = await reader.decodeFromConstraints({ video: { facingMode: 'environment' } }, videoRef.current, (result) => {
-          if (result) handlers.current.onCode(result.getText())
+        controls = await reader.decodeFromConstraints({ video: { facingMode: { ideal: 'environment' } } }, videoRef.current, (result) => {
+          if (!result) return
+          const text = result.getText()
+          const now = Date.now()
+          const fresh = text !== last.text || now - last.seen > 2000
+          last = { text, seen: now }
+          if (!fresh) return
+          navigator.vibrate?.(80)
+          handlers.current.onCode(text)
         })
         if (stopped) controls.stop()
       })
-      .catch(() => handlers.current.onError('Could not open the camera. Allow camera access, or use a barcode scanner.'))
+      .catch((err) => handlers.current.onError(cameraErrorMessage(err)))
     return () => {
       stopped = true
       controls?.stop()
     }
   }, [])
-  return <video ref={videoRef} className="pa-camera" muted playsInline />
+  return (
+    <div className="pa-camera-wrap">
+      <video ref={videoRef} className="pa-camera" muted playsInline />
+      <p className="pa-hint">Hold the barcode inside the frame, about 15 cm from the camera.</p>
+    </div>
+  )
 }
 
 /** Store keeper flow: scan items (scanner or camera), then receive them into stock in one go. */
@@ -296,10 +333,13 @@ export function ScanStockModal({ inventory, onClose, onDone }) {
         </label>
       </div>
       <div className="pa-actions" style={{ marginBottom: 12 }}>
-        <button type="button" className="pa-btn" onClick={() => setCamera((on) => !on)}>
-          {camera ? 'Stop camera' : 'Use phone camera'}
+        <button type="button" className="pa-btn" onClick={() => { setError(''); setCamera((on) => !on) }}>
+          {camera ? 'Stop camera' : 'Scan with camera'}
         </button>
       </div>
+      <p className="pa-hint" style={{ marginTop: -4 }}>
+        With a barcode scanner, keep the cursor in the Barcode box and scan; each scan adds one. You can also type the number and press Enter.
+      </p>
       {camera ? <CameraScanner onCode={handleCode} onError={(message) => { setError(message); setCamera(false) }} /> : null}
 
       {unknown ? (

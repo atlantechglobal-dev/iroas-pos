@@ -695,6 +695,11 @@
   border-radius: 14px;
   background: #17171a;
   object-fit: cover;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.pa-modal .pa-camera-wrap {
   margin-bottom: 12px;
 }
 
