@@ -734,6 +734,45 @@
   width: 96px;
 }
 
+@media (max-width: 600px) {
+  .pa-modal .pa-scan-table {
+    min-width: 0;
+  }
+
+  .pa-modal .pa-scan-table thead {
+    display: none;
+  }
+
+  .pa-modal .pa-scan-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #eee;
+  }
+
+  .pa-modal .pa-scan-table tr.is-new {
+    background: #fff8ef;
+  }
+
+  .pa-modal .pa-scan-table td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: transparent !important;
+  }
+
+  .pa-modal .pa-scan-table td:first-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .pa-modal .pa-scan-table td:nth-child(2) {
+    width: auto;
+  }
+}
+
 .pos-admin-page .pa-barcode-cell {
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 12.5px;
