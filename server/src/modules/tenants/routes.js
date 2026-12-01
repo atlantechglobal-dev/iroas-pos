@@ -61,7 +61,12 @@ import { getUryFeatures } from '../../integrations/ury/uryPublic.js'
 import { buildDashboardSummary } from '../../services/dashboardSummary.js'
 import { placeOnce } from '../../integrations/ury/staffOrderGuard.js'
 import { getPosProfileOverlay, syncProfileToPos } from '../../integrations/ury/uryProfileSync.js'
-import { cancelUryInvoice, getUryInvoiceBill, listUryCustomers, listUryOrders, payUryInvoice, printUryInvoice } from '../../integrations/ury/uryOrders.js'
+import { cancelUryInvoice, discountUryInvoice, getUryInvoiceBill, listUryCustomers, listUryOrders, payUryInvoice, printUryInvoice } from '../../integrations/ury/uryOrders.js'
+import { PosEditError } from '../../integrations/ury/posEditError.js'
+import { createUryStockItem, getUryInventory, moveUryStock } from '../../integrations/ury/uryInventory.js'
+import { createUryCombo, deleteUryCombo, listUryCombos, setUryComboAvailable, updateUryCombo } from '../../integrations/ury/uryCombos.js'
+import { getUryPaymentSetup, saveUryPaymentModes, setUryDiscountEnabled } from '../../integrations/ury/uryPaymentSetup.js'
+import { getUryBranch, updateUryBranch } from '../../integrations/ury/uryBranch.js'
 import { attachKitchenProgress, setKitchenStep } from '../../integrations/ury/uryKitchenFlow.js'
 import { StaffEditError, createUryStaffUser, deleteUryStaffUser, getUryStaffUser, listUryStaff, updateUryStaffUser } from '../../integrations/ury/uryStaff.js'
 import {
@@ -954,7 +959,7 @@ function getPosRestaurant(req, res) {
 }
 
 function sendPosError(res, err, { label, restaurantId, unavailableMessage }) {
-  if (err instanceof OrderingError) {
+  if (err instanceof OrderingError || err instanceof PosEditError) {
     console.warn(`[${label}] restaurant=${restaurantId} ordering=${err.code}`)
     return res.status(err.status).json({ success: false, code: err.code, error: err.message })
   }
@@ -1355,6 +1360,68 @@ router.post('/pos-orders/:invoiceId/pay', async (req, res) => {
     })
   }
 })
+
+/** POS back-office route: resolves the tenant, runs `handler(tenant, req)`, maps POS errors. */
+function posRoute(method, path, label, unavailableMessage, handler, { status = 200 } = {}) {
+  router[method](path, async (req, res) => {
+    const restaurant = getPosRestaurant(req, res)
+    if (!restaurant) return
+    try {
+      const tenant = await resolveUryTenant(restaurant.id)
+      const data = await handler(tenant, req)
+      if (method !== 'get') console.info(`[${label}] restaurant=${restaurant.id}`)
+      res.status(status).json({ success: true, data })
+    } catch (err) {
+      sendPosError(res, err, { label, restaurantId: restaurant.id, unavailableMessage })
+    }
+  })
+}
+
+posRoute('post', '/pos-orders/:invoiceId/discount', 'pos-orders:discount', 'Could not apply the discount. Please try again.', (tenant, req) =>
+  discountUryInvoice(tenant, req.params.invoiceId, req.body || {}),
+)
+
+posRoute('get', '/pos-inventory', 'pos-inventory', 'Inventory is temporarily unavailable. Please try again.', (tenant) => getUryInventory(tenant))
+posRoute('post', '/pos-inventory/moves', 'pos-inventory:move', 'Could not update stock. Nothing was changed.', (tenant, req) =>
+  moveUryStock(tenant, req.body || {}),
+)
+posRoute(
+  'post',
+  '/pos-inventory/items',
+  'pos-inventory:item',
+  'Could not add the stock item. Please try again.',
+  (tenant, req) => createUryStockItem(tenant, req.body || {}),
+  { status: 201 },
+)
+
+posRoute('get', '/pos-combos', 'pos-combos', 'Combos are temporarily unavailable. Please try again.', (tenant) => listUryCombos(tenant))
+posRoute('post', '/pos-combos', 'pos-combos:create', 'Could not save the combo. Please try again.', (tenant, req) => createUryCombo(tenant, req.body || {}), {
+  status: 201,
+})
+posRoute('put', '/pos-combos/:code', 'pos-combos:update', 'Could not save the combo. Please try again.', (tenant, req) =>
+  updateUryCombo(tenant, req.params.code, req.body || {}),
+)
+posRoute('patch', '/pos-combos/:code', 'pos-combos:available', 'Could not change the combo. Please try again.', (tenant, req) =>
+  setUryComboAvailable(tenant, req.params.code, req.body?.available),
+)
+posRoute('delete', '/pos-combos/:code', 'pos-combos:delete', 'Could not remove the combo. Please try again.', (tenant, req) =>
+  deleteUryCombo(tenant, req.params.code),
+)
+
+posRoute('get', '/pos-payment-setup', 'pos-payment-setup', 'Payment settings are temporarily unavailable. Please try again.', (tenant) =>
+  getUryPaymentSetup(tenant),
+)
+posRoute('put', '/pos-payment-setup/modes', 'pos-payment-setup:modes', 'Could not save payment methods. Please try again.', (tenant, req) =>
+  saveUryPaymentModes(tenant, req.body || {}),
+)
+posRoute('put', '/pos-payment-setup/discount', 'pos-payment-setup:discount', 'Could not change discounts. Please try again.', (tenant, req) =>
+  setUryDiscountEnabled(tenant, req.body?.enabled),
+)
+
+posRoute('get', '/pos-branch', 'pos-branch', 'Branch details are temporarily unavailable. Please try again.', (tenant) => getUryBranch(tenant))
+posRoute('put', '/pos-branch', 'pos-branch:update', 'Could not save branch details. Please try again.', (tenant, req) =>
+  updateUryBranch(tenant, req.body || {}),
+)
 
 router.post('/pos-orders/:invoiceId/cancel', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)

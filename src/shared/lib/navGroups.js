@@ -75,6 +75,22 @@ export const NAV_GROUPS = [
     ],
   },
   {
+    label: 'POS Management',
+    items: [
+      { key: 'inventory', label: 'Inventory', icon: '/images/db.svg', route: ROUTES.INVENTORY, restaurantOnly: true },
+      { key: 'combos', label: 'Combos', icon: '/images/blackmenu.svg', route: ROUTES.COMBOS, restaurantOnly: true },
+      { key: 'discounts', label: 'Discounts', icon: '/images/cracker.svg', route: ROUTES.DISCOUNTS, restaurantOnly: true },
+      {
+        key: 'payment-methods',
+        label: 'Payment Methods',
+        icon: '/images/payments.svg',
+        route: ROUTES.PAYMENT_METHODS,
+        restaurantOnly: true,
+      },
+      { key: 'branch', label: 'Branch', icon: '/images/rest.svg', route: ROUTES.BRANCH, restaurantOnly: true },
+    ],
+  },
+  {
     label: 'Growth',
     items: [
       { key: 'payments', label: 'Payments', icon: '/images/payments.svg', route: ROUTES.PAYMENTS },

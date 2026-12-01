@@ -57,6 +57,24 @@ export const restaurantApi = {
       method: 'POST',
       body: { payments },
     }),
+  discountPosOrder: (invoiceId, percent) =>
+    apiRequest(`/restaurant/pos-orders/${encodeURIComponent(invoiceId)}/discount`, { method: 'POST', body: { percent } }),
+  getPosInventory: () => apiRequest('/restaurant/pos-inventory'),
+  movePosStock: (payload) => apiRequest('/restaurant/pos-inventory/moves', { method: 'POST', body: payload }),
+  createPosStockItem: (payload) => apiRequest('/restaurant/pos-inventory/items', { method: 'POST', body: payload }),
+  getPosCombos: () => apiRequest('/restaurant/pos-combos'),
+  createPosCombo: (payload) => apiRequest('/restaurant/pos-combos', { method: 'POST', body: payload }),
+  updatePosCombo: (code, payload) =>
+    apiRequest(`/restaurant/pos-combos/${encodeURIComponent(code)}`, { method: 'PUT', body: payload }),
+  setPosComboAvailable: (code, available) =>
+    apiRequest(`/restaurant/pos-combos/${encodeURIComponent(code)}`, { method: 'PATCH', body: { available } }),
+  deletePosCombo: (code) => apiRequest(`/restaurant/pos-combos/${encodeURIComponent(code)}`, { method: 'DELETE' }),
+  getPosPaymentSetup: () => apiRequest('/restaurant/pos-payment-setup'),
+  savePosPaymentModes: (payload) => apiRequest('/restaurant/pos-payment-setup/modes', { method: 'PUT', body: payload }),
+  setPosDiscountEnabled: (enabled) =>
+    apiRequest('/restaurant/pos-payment-setup/discount', { method: 'PUT', body: { enabled } }),
+  getPosBranch: () => apiRequest('/restaurant/pos-branch'),
+  updatePosBranch: (payload) => apiRequest('/restaurant/pos-branch', { method: 'PUT', body: payload }),
   cancelPosOrder: (invoiceId, reason) =>
     apiRequest(`/restaurant/pos-orders/${encodeURIComponent(invoiceId)}/cancel`, { method: 'POST', body: { reason } }),
   printPosOrder: (invoiceId) =>

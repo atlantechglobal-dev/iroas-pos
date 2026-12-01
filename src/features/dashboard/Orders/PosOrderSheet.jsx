@@ -57,6 +57,27 @@ function PosOrderSheet({ invoiceId, onClose, onPaid, onCancelled }) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [amounts, setAmounts] = useState({})
+  const [discount, setDiscount] = useState('')
+
+  const fillDefaultAmount = (data) => {
+    const first = data?.modes?.[0]
+    setAmounts(first ? { [first]: data.total } : {})
+  }
+
+  const applyDiscount = async () => {
+    if (!bill) return
+    setBusy(true)
+    try {
+      const res = await api.discountPosOrder(bill.id, Number(discount) || 0)
+      setBill(res?.data)
+      fillDefaultAmount(res?.data)
+      toast.success(Number(discount) > 0 ? `${Number(discount)}% discount applied.` : 'Discount removed.')
+    } catch (err) {
+      toast.error(err?.message || 'Could not apply the discount.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -72,8 +93,8 @@ function PosOrderSheet({ invoiceId, onClose, onPaid, onCancelled }) {
         if (cancelled) return
         const data = res?.data
         setBill(data)
-        const first = data?.modes?.[0]
-        setAmounts(first ? { [first]: data.total } : {})
+        fillDefaultAmount(data)
+        setDiscount(data?.discountPercent ? String(data.discountPercent) : '')
       })
       .catch((err) => {
         if (!cancelled) setError(err?.message || 'Could not open this order.')
@@ -294,9 +315,43 @@ function PosOrderSheet({ invoiceId, onClose, onPaid, onCancelled }) {
                 <p>
                   Subtotal <span>{money(bill.subtotal, bill.currency)}</span>
                 </p>
+                {bill.discountAmount > 0 ? (
+                  <p>
+                    Discount{bill.discountPercent ? ` (${bill.discountPercent}%)` : ''} <span>− {money(bill.discountAmount, bill.currency)}</span>
+                  </p>
+                ) : null}
+                {bill.taxes > 0 ? (
+                  <p>
+                    Tax <span>{money(bill.taxes, bill.currency)}</span>
+                  </p>
+                ) : null}
                 <p className="pay-total">
                   Total <span>{money(bill.total, bill.currency)}</span>
                 </p>
+                {bill.discountEnabled ? (
+                  <div className="pay-discount">
+                    <label>
+                      Discount %
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        step="0.5"
+                        value={discount}
+                        placeholder="0"
+                        disabled={busy}
+                        onChange={(event) => setDiscount(event.target.value)}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={busy || discount === '' || Number(discount) === Number(bill.discountPercent || 0)}
+                      onClick={applyDiscount}
+                    >
+                      Apply
+                    </button>
+                  </div>
+                ) : null}
                 <button type="submit" disabled={!balanced || busy}>
                   {busy ? 'Paying…' : `Pay ${money(bill.total, bill.currency)}`}
                 </button>

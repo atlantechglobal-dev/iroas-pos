@@ -62,6 +62,11 @@ const PosShift = lazy(() => import('@/features/dashboard/PosShift/PosShift'))
 const Reservations = lazy(() => import('@/features/dashboard/Reservations/Reservations'))
 const Tables = lazy(() => import('@/features/dashboard/Tables/Tables'))
 const Staff = lazy(() => import('@/features/dashboard/Staff/Staff'))
+const Inventory = lazy(() => import('@/features/dashboard/PosAdmin/Inventory'))
+const Combos = lazy(() => import('@/features/dashboard/PosAdmin/Combos'))
+const Discounts = lazy(() => import('@/features/dashboard/PosAdmin/Discounts'))
+const PaymentMethods = lazy(() => import('@/features/dashboard/PosAdmin/PaymentMethods'))
+const Branch = lazy(() => import('@/features/dashboard/PosAdmin/Branch'))
 const Customers = lazy(() => import('@/features/dashboard/Customers/Customers'))
 const RolePermissions = lazy(() => import('@/features/dashboard/RolePermissions/RolePermissions'))
 const Payments = lazy(() => import('@/features/dashboard/Payments/Payments'))
@@ -206,6 +211,11 @@ export function AppRoutes() {
         <Route path={ROUTES.RESERVATIONS} element={withProtection(Reservations, LIVE_ONLY)} />
         <Route path={ROUTES.TABLES} element={withProtection(Tables, LIVE_ONLY)} />
         <Route path={ROUTES.STAFF} element={withProtection(Staff, LIVE_ONLY)} />
+        <Route path={ROUTES.INVENTORY} element={withProtection(Inventory, LIVE_ONLY)} />
+        <Route path={ROUTES.COMBOS} element={withProtection(Combos, LIVE_ONLY)} />
+        <Route path={ROUTES.DISCOUNTS} element={withProtection(Discounts, LIVE_ONLY)} />
+        <Route path={ROUTES.PAYMENT_METHODS} element={withProtection(PaymentMethods, LIVE_ONLY)} />
+        <Route path={ROUTES.BRANCH} element={withProtection(Branch, LIVE_ONLY)} />
         <Route path={ROUTES.CUSTOMERS} element={withProtection(Customers, LIVE_ONLY)} />
         <Route path={ROUTES.ROLE_PERMISSIONS} element={withProtection(RolePermissions, LIVE_ONLY)} />
         <Route path={ROUTES.ANALYTICS} element={<Navigate to={ROUTES.DASHBOARD} replace />} />

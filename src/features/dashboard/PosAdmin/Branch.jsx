@@ -1,0 +1,175 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { DashboardLayout } from '@/shared/ui/layout/DashboardLayout'
+import { useToast } from '@/shared/ui/feedback/ToastProvider'
+import { usePosResource } from '@/shared/hooks/usePosResource'
+import { api } from '@/shared/lib/api'
+import { ROUTES } from '@/shared/constants/routes'
+import { PosResourceNote } from '@/features/dashboard/PosAdmin/posAdminShared'
+import '@/features/dashboard/PosAdmin/PosAdmin.css'
+
+const ADDRESS_FIELDS = [
+  ['address_line1', 'Street address', true],
+  ['address_line2', 'Suburb / area', true],
+  ['city', 'City'],
+  ['state', 'Province'],
+  ['pincode', 'Postal code'],
+  ['country', 'Country'],
+  ['phone', 'Phone'],
+  ['email_id', 'Email'],
+]
+
+function formFrom(data) {
+  return { taxId: data?.taxId || '', address: { ...(data?.address || {}) } }
+}
+
+function Branch() {
+  const toast = useToast()
+  const branch = usePosResource(api.getPosBranch)
+  const data = branch.data
+  const [form, setForm] = useState(() => formFrom(null))
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (data) setForm(formFrom(data))
+  }, [data])
+
+  const dirty = data ? JSON.stringify(form) !== JSON.stringify(formFrom(data)) : false
+
+  const save = async (event) => {
+    event.preventDefault()
+    setBusy(true)
+    try {
+      const addressChanged = JSON.stringify(form.address) !== JSON.stringify(formFrom(data).address)
+      const res = await api.updatePosBranch(addressChanged ? form : { taxId: form.taxId })
+      branch.replaceData(res?.data)
+      toast.success('Branch details saved to the POS.')
+    } catch (err) {
+      toast.error(err?.message || 'Could not save branch details.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const counts = data?.counts || {}
+  const short = (name) => String(name || '').replace(/\s+-\s+[A-Z0-9]{1,6}$/, '')
+
+  return (
+    <DashboardLayout pageClassName="pos-admin-page" activeNav="branch">
+      <div className="pa-head">
+        <div>
+          <p className="pa-kicker">POS management</p>
+          <h1>Branch</h1>
+          <p className="pa-desc">How your branch is set up in the POS: its menu, tables, team, stock, and the details printed on bills.</p>
+        </div>
+      </div>
+
+      <PosResourceNote resource={branch} what="branch details" />
+
+      {data ? (
+        <>
+          <div className="pa-tiles">
+            <Link to={ROUTES.TABLES} className="pa-tile">
+              <small>Tables</small>
+              <strong>{counts.tables ?? 0}</strong>
+            </Link>
+            <Link to={ROUTES.STAFF} className="pa-tile">
+              <small>Staff</small>
+              <strong>{counts.staff ?? 0}</strong>
+            </Link>
+            <Link to={ROUTES.MENU} className="pa-tile">
+              <small>Menus</small>
+              <strong>{counts.menus ?? 0}</strong>
+            </Link>
+            <Link to={ROUTES.PAYMENT_METHODS} className="pa-tile">
+              <small>Payment methods</small>
+              <strong>{counts.paymentModes ?? 0}</strong>
+            </Link>
+          </div>
+
+          <section className="pa-card">
+            <div className="pa-card-head">
+              <div>
+                <h2>{data.branch}</h2>
+                <p className="pa-sub">Set up by IROAS when your POS was connected.</p>
+              </div>
+              <span className="pa-pill">Active</span>
+            </div>
+            <dl className="pa-facts">
+              <div>
+                <dt>Company</dt>
+                <dd>{data.company || '—'}</dd>
+              </div>
+              <div>
+                <dt>Restaurant</dt>
+                <dd>{data.restaurant}</dd>
+              </div>
+              <div>
+                <dt>POS profile</dt>
+                <dd>{data.posProfile}</dd>
+              </div>
+              <div>
+                <dt>Active menu</dt>
+                <dd>{data.activeMenu || '—'}</dd>
+              </div>
+              <div>
+                <dt>Sells stock from</dt>
+                <dd>{short(data.warehouse) || '—'}</dd>
+              </div>
+              <div>
+                <dt>Currency</dt>
+                <dd>{data.currency || '—'}</dd>
+              </div>
+              <div>
+                <dt>Default room</dt>
+                <dd>{data.defaultRoom || '—'}</dd>
+              </div>
+              <div>
+                <dt>Bill number prefix</dt>
+                <dd>{data.invoicePrefix || '—'}</dd>
+              </div>
+            </dl>
+          </section>
+
+          <form className="pa-card" onSubmit={save}>
+            <div className="pa-card-head">
+              <div>
+                <h2>Branch details</h2>
+                <p className="pa-sub">Saved on the POS restaurant record and used on bills.</p>
+              </div>
+            </div>
+            <div className="pa-form-grid">
+              <label>
+                VAT number
+                <input maxLength={40} value={form.taxId} onChange={(e) => setForm({ ...form, taxId: e.target.value })} placeholder="e.g. 4123456789" />
+              </label>
+              <span />
+              {ADDRESS_FIELDS.map(([field, label, wide]) => (
+                <label key={field} className={wide ? 'is-wide' : ''}>
+                  {label}
+                  <input
+                    type={field === 'email_id' ? 'email' : field === 'phone' ? 'tel' : 'text'}
+                    maxLength={field === 'email_id' ? 140 : 200}
+                    value={form.address[field] || ''}
+                    onChange={(e) => setForm({ ...form, address: { ...form.address, [field]: e.target.value } })}
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="pa-savebar">
+              <span>{dirty ? 'You have unsaved changes.' : 'Saved.'}</span>
+              <button type="button" className="pa-btn" disabled={!dirty || busy} onClick={() => setForm(formFrom(data))}>
+                Reset
+              </button>
+              <button type="submit" className="pa-btn is-primary" disabled={!dirty || busy}>
+                {busy ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
+        </>
+      ) : null}
+    </DashboardLayout>
+  )
+}
+
+export default Branch

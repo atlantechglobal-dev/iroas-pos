@@ -117,24 +117,62 @@ async function paymentModes(client) {
   return modes
 }
 
-function billFromDoc(doc, modes) {
+function billFromDoc(doc, modes, discountEnabled = false) {
   const total = num(doc.rounded_total) || num(doc.grand_total) || 0
   const payable = doc.docstatus === 0 && doc.status !== 'Cancelled' && !PAID_STATUSES.has(doc.status)
   return {
     ...mapUryInvoice(doc, mapItems(doc)),
     customerId: doc.customer || '',
-    subtotal: num(doc.net_total) ?? num(doc.grand_total) ?? total,
+    subtotal: num(doc.total) ?? num(doc.net_total) ?? total,
     total,
+    taxes: num(doc.total_taxes_and_charges) || 0,
+    discountPercent: num(doc.additional_discount_percentage) || 0,
+    discountAmount: num(doc.discount_amount) || 0,
+    discountEnabled,
     canPay: payable,
     printed: Boolean(doc.invoice_printed),
     modes,
   }
 }
 
+async function profileDiscountEnabled(tenant) {
+  const profile = (await tenant.client.getDoc('POS Profile', tenant.posProfile)).docs[0]
+  return profile.custom_enable_discount === 1
+}
+
 /** Invoice lines and payment modes for the order sheet. */
 export async function getUryInvoiceBill(tenant, invoiceId) {
   const doc = await loadOwnInvoice(tenant, invoiceId)
-  return billFromDoc(doc, await paymentModes(tenant.client))
+  const [modes, discountEnabled] = await Promise.all([paymentModes(tenant.client), profileDiscountEnabled(tenant)])
+  return billFromDoc(doc, modes, discountEnabled)
+}
+
+/** Sets the bill discount (%) on a draft invoice; ERPNext recalculates the totals on save. */
+export async function discountUryInvoice(tenant, invoiceId, input = {}) {
+  const percent = Math.round(Number(input.percent) * 100) / 100
+  if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+    throw new OrderingError('invalid_discount', 'Enter a discount between 0 and 100%.')
+  }
+  const doc = await loadOwnInvoice(tenant, invoiceId)
+  if (doc.docstatus !== 0 || PAID_STATUSES.has(doc.status) || doc.status === 'Cancelled') {
+    throw new OrderingError('already_settled', 'This order is already settled.', { status: 409 })
+  }
+  if (percent > 0 && !(await profileDiscountEnabled(tenant))) {
+    throw new OrderingError('discount_disabled', 'Turn on discounts in Discounts first.', { status: 409 })
+  }
+  try {
+    await tenant.client.post('frappe.client.set_value', {
+      doctype: 'POS Invoice',
+      name: doc.name,
+      fieldname: { additional_discount_percentage: percent, discount_amount: 0 },
+    })
+  } catch (err) {
+    if (err instanceof UryError && (err.code === 'validation' || err.code === 'forbidden')) {
+      throw new OrderingError('discount_rejected', err.message || 'The POS rejected this discount.', { status: 422 })
+    }
+    throw err
+  }
+  return getUryInvoiceBill(tenant, doc.name)
 }
 
 /** Settles a draft POS invoice the same way URY POS Pay does (`make_invoice`). */
@@ -169,6 +207,7 @@ export async function payUryInvoice(tenant, invoiceId, input = {}) {
       cashier: doc.cashier || profile.cashier,
       pos_profile: doc.pos_profile || tenant.posProfile,
       owner: doc.owner || profile.owner,
+      ...(num(doc.additional_discount_percentage) > 0 ? { additionalDiscount: doc.additional_discount_percentage } : {}),
       ...(doc.restaurant_table ? { table: doc.restaurant_table } : {}),
       invoice: doc.name,
     })
