@@ -93,7 +93,9 @@ function PosShift() {
     try {
       const res = await api.closePosShift()
       setShift(res?.data || null)
-      toast.success('POS session is closed.')
+      const extra = (res?.data?.subClosings || []).filter((c) => c.closing).reduce((sum, c) => sum + (c.invoices || 0), 0)
+      toast.success(extra ? `POS session is closed. ${extra} more order(s) from this panel were closed too, and stock is updated.` : 'POS session is closed. Stock is updated.')
+      if (res?.data?.subClosingError) toast.error(`Some orders could not be closed: ${res.data.subClosingError}`)
     } catch (err) {
       toast.error(err?.message || 'Could not close the POS session.')
     } finally {

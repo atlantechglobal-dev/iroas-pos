@@ -107,31 +107,15 @@ function Integrations() {
 
           {group('directory') ? <ConnectionGroup group={group('directory')} onChange={data.replaceData} /> : null}
 
-          <section className="pa-card">
-            <div className="pa-card-head">
-              <div>
-                <h2>Messaging</h2>
-                <p className="pa-sub">Booking confirmations, order updates and reminders to your guests.</p>
-              </div>
-            </div>
-            <div className="pa-combo-grid">
-              {[
-                { name: 'Email', on: view.platform?.email, text: 'Booking and order emails to guests.' },
-                { name: 'WhatsApp', on: view.platform?.whatsapp, text: 'Booking and order messages on WhatsApp.' },
-              ].map((item) => (
-                <article key={item.name} className="pa-combo">
-                  <div className="pa-combo-top">
-                    <div>
-                      <h3>{item.name}</h3>
-                      <p className="pa-sub">{item.text}</p>
-                    </div>
-                    <span className={`pa-pill${item.on ? '' : ' is-muted'}`}>{item.on ? 'Active' : 'Not set up'}</span>
-                  </div>
-                  <p className="pa-sub">Sent through the IROAS {item.name} service, so there is nothing to configure.</p>
-                </article>
-              ))}
-            </div>
-          </section>
+          {group('messaging') ? (
+            <>
+              <p className="pa-note">
+                Guest emails are sent {view.messagingActive?.email ? `from ${view.messagingActive.email}` : view.platform?.email ? 'by the IROAS email service' : 'nowhere yet: connect an email account below'}.
+                WhatsApp messages are sent {view.messagingActive?.whatsapp ? 'from your WhatsApp Business number' : view.platform?.whatsapp ? 'by the IROAS WhatsApp service' : 'nowhere yet: connect WhatsApp below'}.
+              </p>
+              <ConnectionGroup group={group('messaging')} onChange={data.replaceData} />
+            </>
+          ) : null}
 
           <p className="pa-sub">
             Payment methods at the counter (cash, card machine, EFT, SnapScan, Zapper) are set in{' '}

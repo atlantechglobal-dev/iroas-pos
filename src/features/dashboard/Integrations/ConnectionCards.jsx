@@ -96,11 +96,59 @@ function ConnectionModal({ kind, provider, isNew, onClose, onSaved }) {
   )
 }
 
+function MessagingTestModal({ provider, onClose }) {
+  const toast = useToast()
+  const whatsapp = provider.channel === 'whatsapp'
+  const [to, setTo] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api.sendMessagingTest(provider.id, to)
+      toast.success(`Test sent to ${res?.data?.sentTo || to}. Check it arrived.`)
+      onClose()
+    } catch (err) {
+      setError(err?.message || 'The test failed.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`Send a test from ${provider.name}`}
+      subtitle={whatsapp ? 'Sends Meta’s standard “hello_world” template to this number.' : 'Sends a short test email from your address.'}
+      busy={busy}
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <footer>
+          <button type="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="is-primary" disabled={busy || !to.trim()}>
+            {busy ? 'Sending…' : 'Send test'}
+          </button>
+        </footer>
+      }
+    >
+      <label>
+        {whatsapp ? 'WhatsApp number with country code' : 'Send to email'}
+        <input autoFocus type={whatsapp ? 'tel' : 'email'} value={to} onChange={(e) => setTo(e.target.value)} placeholder={whatsapp ? '27821234567' : 'you@example.co.za'} />
+      </label>
+      {error ? <p className="pa-error">{error}</p> : null}
+    </Modal>
+  )
+}
+
 /** One integration group (payment gateways, delivery partners, directories) as cards. */
 export function ConnectionGroup({ group, onChange }) {
   const toast = useToast()
   const confirm = useConfirm()
   const [editing, setEditing] = useState(null)
+  const [testing, setTesting] = useState(null)
   const [busy, setBusy] = useState('')
 
   const copy = async (text) => {
@@ -197,6 +245,11 @@ export function ConnectionGroup({ group, onChange }) {
               {!provider.comingSoon ? (
                 <div className="pa-combo-foot">
                   <div className="pa-row-actions">
+                    {connection && group.kind === 'messaging' ? (
+                      <button type="button" className="pa-btn is-small" disabled={!connection.enabled} onClick={() => setTesting(provider)}>
+                        Send test
+                      </button>
+                    ) : null}
                     {connection && group.kind === 'delivery' ? (
                       <button type="button" className="pa-btn is-small" disabled={busy === provider.id || !connection.enabled} onClick={() => testOrder(provider)}>
                         Send test order
@@ -217,6 +270,7 @@ export function ConnectionGroup({ group, onChange }) {
           )
         })}
       </div>
+      {testing ? <MessagingTestModal provider={testing} onClose={() => setTesting(null)} /> : null}
       {editing ? (
         <ConnectionModal
           kind={group.kind}

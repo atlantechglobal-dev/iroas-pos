@@ -1,7 +1,6 @@
 import { db } from '../infra/db.js'
 import { queueEmail, createNotification } from './identityService.js'
-import { isSmtpConfigured, sendEmail } from './emailService.js'
-import { sendWhatsAppForMessageType } from './whatsappService.js'
+import { canEmailGuests, sendGuestEmail, sendGuestWhatsApp } from './restaurantMessaging.js'
 import { parseTimeToMinutes } from './reservationAvailability.js'
 
 function parseSettings(restaurant) {
@@ -80,9 +79,9 @@ function cancelPendingReminders(reservationId) {
 function sendBookingConfirmedWhatsApp(restaurant, reservation) {
   if (!reservation.phone) return
   const when = `${reservation.date} at ${reservation.time}`
-  // sendWhatsAppForMessageType never rejects (it swallows send failures internally),
+  // sendGuestWhatsApp never rejects (it swallows send failures internally),
   // so this fires without blocking the caller or needing a .catch().
-  sendWhatsAppForMessageType('bookingConfirmation', reservation.phone, [
+  sendGuestWhatsApp(restaurant.id, 'bookingConfirmation', reservation.phone, [
     reservation.guest_name || 'there',
     when,
     String(reservation.guests),
@@ -327,8 +326,9 @@ export async function processDueMessageJobs({ limit = 40 } = {}) {
     try {
       if (job.channel === 'email' && job.to_address) {
         const subject = job.subject || 'IROAS booking update'
-        if (isSmtpConfigured()) {
-          await sendEmail({ to: job.to_address, subject, body: job.body })
+        if (canEmailGuests(job.restaurant_id)) {
+          const restaurant = db.prepare('SELECT name FROM restaurants WHERE id = ?').get(job.restaurant_id)
+          await sendGuestEmail(job.restaurant_id, { to: job.to_address, subject, body: job.body }, { fromName: restaurant?.name })
         } else {
           queueEmail({ to: job.to_address, subject, body: job.body })
         }

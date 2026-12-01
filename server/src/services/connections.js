@@ -42,6 +42,55 @@ export const CATALOG = [
     customFields: [text('storeId', 'Your store ID with this partner'), secret('apiKey', 'API key')],
   },
   {
+    kind: 'messaging',
+    title: 'Messaging',
+    description: 'Booking confirmations, order updates and reminders go to your guests from your own email and WhatsApp. Until you connect one, IROAS sends them for you.',
+    providers: [
+      {
+        id: 'zeptomail',
+        name: 'ZeptoMail',
+        blurb: 'Transactional email by Zoho. Paste your Send Mail token.',
+        channel: 'email',
+        fields: [text('fromEmail', 'From email (verified in ZeptoMail)', { required: true }), text('fromName', 'From name'), secret('apiToken', 'Send Mail token', { required: true })],
+      },
+      {
+        id: 'gmail',
+        name: 'Gmail',
+        blurb: 'Send from your Gmail or Google Workspace address with an App Password.',
+        channel: 'email',
+        fields: [text('email', 'Gmail address', { required: true }), text('fromName', 'From name'), secret('appPassword', 'App Password (16 characters)', { required: true })],
+      },
+      {
+        id: 'smtp',
+        name: 'Other email (SMTP)',
+        blurb: 'Any mail server: Outlook, your web host, and others.',
+        channel: 'email',
+        fields: [
+          text('host', 'SMTP server', { required: true }),
+          text('port', 'Port (587 or 465)', { required: true }),
+          text('username', 'Username', { required: true }),
+          secret('password', 'Password', { required: true }),
+          text('fromEmail', 'From email', { required: true }),
+          text('fromName', 'From name'),
+        ],
+      },
+      {
+        id: 'whatsapp',
+        name: 'WhatsApp Business',
+        blurb: 'Meta WhatsApp Cloud API. Messages use your approved templates.',
+        channel: 'whatsapp',
+        fields: [
+          text('phoneNumberId', 'Phone number ID', { required: true }),
+          text('businessAccountId', 'WhatsApp Business account ID'),
+          secret('accessToken', 'Permanent access token', { required: true }),
+          text('bookingTemplate', 'Booking confirmation template name'),
+          text('orderTemplate', 'Order confirmation template name'),
+          text('languageCode', 'Template language (e.g. en)'),
+        ],
+      },
+    ],
+  },
+  {
     kind: 'directory',
     title: 'Directory listings',
     description: 'Keep your restaurant listed and up to date on business directories.',
@@ -164,6 +213,12 @@ export function saveConnection(restaurantId, kind, providerId, input = {}) {
     if (field.required && !(field.secret ? secrets[field.key] : config[field.key])) {
       throw new ConnectionError('field_required', `Enter the ${field.label.toLowerCase()}.`)
     }
+  }
+  if (kind === 'messaging') {
+    const email = config.fromEmail || config.email
+    if (email !== undefined && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ConnectionError('invalid_email', 'Enter a valid email address.')
+    if (config.port !== undefined && !/^\d{2,5}$/.test(config.port)) throw new ConnectionError('invalid_port', 'Enter the SMTP port, usually 587 or 465.')
+    if (config.phoneNumberId !== undefined && !/^\d{6,20}$/.test(config.phoneNumberId)) throw new ConnectionError('invalid_phone_id', 'The phone number ID is the long number from Meta, not your phone number.')
   }
   const label = provider.custom ? clean(input.label, 60) : provider.name
   const enabled = input.enabled === false ? 0 : 1

@@ -73,6 +73,7 @@ import { createBranch, listBranches, requestBranchId } from '../../integrations/
 import { ConnectionError, deleteConnection, getConnection, listConnections, saveConnection } from '../../services/connections.js'
 import { DeliveryOrderError, ingestDeliveryOrder, recentDeliveryOrders, sampleDeliveryPayload } from '../../services/deliveryOrders.js'
 import { GuestOrderError } from '../../integrations/ury/urySelfOrdering.js'
+import { restaurantEmailAccount, restaurantWhatsAppAccount, sendMessagingTest } from '../../services/restaurantMessaging.js'
 import { attachKitchenProgress, setKitchenStep } from '../../integrations/ury/uryKitchenFlow.js'
 import { StaffEditError, createUryStaffUser, deleteUryStaffUser, getUryStaffUser, listUryStaff, updateUryStaffUser } from '../../integrations/ury/uryStaff.js'
 import {
@@ -1508,6 +1509,10 @@ function integrationsView(restaurant) {
       ? { provider: 'URY POS', status: mapping.status, verified: Boolean(mapping.verified_at), verifiedAt: mapping.verified_at, branch: mapping.ury_branch, restaurant: mapping.external_restaurant }
       : null,
     deliveryOrders: recentDeliveryOrders(restaurant.id),
+    messagingActive: {
+      email: restaurantEmailAccount(restaurant.id)?.fromEmail || null,
+      whatsapp: Boolean(restaurantWhatsAppAccount(restaurant.id)),
+    },
   }
 }
 
@@ -1519,6 +1524,13 @@ connectionRoute('put', '/connections/:kind/:provider', (restaurant, req) => {
 connectionRoute('delete', '/connections/:kind/:provider', (restaurant, req) => {
   deleteConnection(restaurant.id, req.params.kind, req.params.provider)
   return integrationsView(restaurant)
+})
+connectionRoute('post', '/connections/messaging/:provider/test', async (restaurant, req) => {
+  try {
+    return await sendMessagingTest(restaurant.id, req.params.provider, { to: req.body?.to, restaurantName: restaurant.name })
+  } catch (err) {
+    throw new ConnectionError('test_failed', `Test failed: ${err.message}`, err.status || 422)
+  }
 })
 connectionRoute('post', '/connections/delivery/:provider/test', async (restaurant, req) => {
   const connection = getConnection(restaurant.id, 'delivery', req.params.provider)

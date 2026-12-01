@@ -12,25 +12,25 @@ function Settings() {
       label: 'Restaurant',
       items: [
         { icon: '🏬', title: 'Restaurant settings', desc: 'Hours, channels, ordering rules', route: '/restaurant-profile' },
-        { icon: '👥', title: 'Users & permissions', desc: 'Roles, invitations, access logs', route: '/settings/users' },
-        { icon: '💳', title: 'Billing & plan', desc: 'Your subscription & invoices', route: '/settings/billing' },
+        { icon: '👥', title: 'Users & permissions', desc: 'Invite managers and set what they can see', soon: true },
+        { icon: '💳', title: 'Billing & plan', desc: 'Your plan, payments and invoices', soon: true },
       ],
     },
     {
       label: 'Workspace',
       items: [
-        { icon: '🔌', title: 'Integrations', desc: 'Zomato, Swiggy, accounting, KOT printers', route: '/pos-integration' },
-        { icon: '🔔', title: 'Notifications', desc: 'Routes for orders, low stock, reviews', route: '/notifications' },
-        { icon: '🛡', title: 'Security', desc: '2FA, IP allowlist, session policy', route: '/settings/security' },
-        { icon: '🔑', title: 'API keys', desc: 'For developer integrations', route: '/settings/api-keys' },
+        { icon: '🔌', title: 'Integrations', desc: 'POS, online payments, delivery apps, email and WhatsApp', route: '/integrations' },
+        { icon: '🔔', title: 'Notifications', desc: 'Orders, bookings and alerts', route: '/notifications' },
+        { icon: '🛡', title: 'Security', desc: 'Password, sign-in history and sessions', soon: true },
+        { icon: '🔑', title: 'API keys', desc: 'For developer integrations', soon: true },
       ],
     },
     {
       label: 'Data & compliance',
       items: [
-        { icon: '🗄', title: 'Backup & restore', desc: 'Automatic daily snapshots', route: '/settings/backup' },
-        { icon: '📋', title: 'Audit logs', desc: 'Every action, every user', route: '/settings/audit' },
-        { icon: '🔏', title: 'Data privacy', desc: 'GDPR & DPDP requests', route: '/settings/privacy' },
+        { icon: '🗄', title: 'Backup & export', desc: 'Download your data and see backups', soon: true },
+        { icon: '📋', title: 'Audit logs', desc: 'Who changed what, and when', soon: true },
+        { icon: '🔏', title: 'Data privacy (POPIA)', desc: 'Guest data requests and retention', soon: true },
       ],
     },
   ]
@@ -65,7 +65,10 @@ function Settings() {
               >
                 <span className="tile-ico">{item.icon}</span>
                 <span className="tile-text">
-                  <strong>{item.title}</strong>
+                  <strong>
+                    {item.title}
+                    {item.soon ? <span className="tile-soon">Coming soon</span> : null}
+                  </strong>
                   <small>{item.desc}</small>
                 </span>
               </button>

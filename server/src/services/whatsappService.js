@@ -131,9 +131,9 @@ function normalizeRecipient(to) {
  * Send a pre-approved WhatsApp template message via the Meta Cloud API.
  * `params` are plain strings substituted into the template's body {{1}}, {{2}}, ... placeholders.
  */
-export async function sendWhatsAppMessage(to, templateName, { languageCode = 'en', params = [] } = {}) {
-  const cfg = getWhatsAppSettings()
-  if (!isWhatsAppConfigured()) {
+export async function sendWhatsAppMessage(to, templateName, { languageCode = 'en', params = [], account = null } = {}) {
+  const cfg = account || getWhatsAppSettings()
+  if (!cfg.phoneNumberId || !cfg.accessToken) {
     throw Object.assign(new Error('WhatsApp is not configured.'), { status: 503 })
   }
   const recipient = normalizeRecipient(to)

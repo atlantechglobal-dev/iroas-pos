@@ -629,6 +629,49 @@ export async function sendEmail({ to, subject, body, html, toName }) {
   )
 }
 
+/**
+ * Send with a restaurant's own email account instead of the platform one.
+ * account: { provider: 'zeptomail', apiToken, fromEmail, fromName }
+ *        | { provider: 'smtp', host, port, secure, user, pass, fromEmail, fromName }
+ */
+export async function sendEmailWithAccount(account, { to, subject, body, html, toName }) {
+  const text = String(body || '').trim()
+  const mail = {
+    to: String(to || '').trim(),
+    toName,
+    subject: String(subject || 'Notification').trim(),
+    text,
+    htmlBody: html || textToHtml(text),
+  }
+  if (!mail.to) throw new Error('Recipient email is required.')
+  if (account.provider === 'zeptomail') {
+    return sendViaZeptoMail(
+      { apiToken: account.apiToken, apiUrl: 'https://api.zeptomail.com/v1.1/email', fromEmail: account.fromEmail, fromName: account.fromName },
+      mail,
+    )
+  }
+  const nodemailer = await import('nodemailer')
+  const transport = nodemailer.createTransport({
+    host: account.host,
+    port: account.port,
+    secure: account.secure,
+    auth: { user: account.user, pass: account.pass },
+    connectionTimeout: 15_000,
+  })
+  try {
+    const info = await transport.sendMail({
+      from: `"${account.fromName || account.fromEmail}" <${account.fromEmail}>`,
+      to: toName ? `"${toName}" <${mail.to}>` : mail.to,
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.htmlBody,
+    })
+    return { provider: 'smtp', data: info }
+  } finally {
+    transport.close()
+  }
+}
+
 export async function verifySmtpConnection() {
   if (!isEmailConfigured()) return { ok: false, reason: 'not_configured' }
   const cfg = getEmailSettings()

@@ -353,7 +353,7 @@ export async function closeUryShift(tenant) {
     pos_profile: tenant.posProfile,
     user: opening.user || tenant.integrationUser,
     company: opening.company || current.company,
-    pos_transactions: invoices
+    pos_invoices: invoices
       .filter((invoice) => invoice.name)
       .map((invoice) => ({
         pos_invoice: invoice.name,
@@ -387,6 +387,23 @@ export async function closeUryShift(tenant) {
     throw err
   }
 
+  const { subClosings, subClosingError } = await closePendingSales(tenant)
   const next = await getUryShift(tenant)
-  return { ...next, closedEntry: name, alreadyClosed: false }
+  return { ...next, closedEntry: name, alreadyClosed: false, subClosings, subClosingError }
+}
+
+/**
+ * Sub closing per cashier (iroas_ury_ext.api.closings): paid orders taken by other users
+ * (e.g. the IROAS panel) are closed in their own name, so ERPNext consolidates them and
+ * posts the stock. A failure here never undoes the main closing.
+ */
+export async function closePendingSales(tenant) {
+  try {
+    const body = await tenant.client.post('iroas_ury_ext.api.closings.close_pending_sales', { pos_profile: tenant.posProfile })
+    return { subClosings: Array.isArray(body?.message) ? body.message : [], subClosingError: null }
+  } catch (err) {
+    if (!(err instanceof UryError)) throw err
+    console.warn(`[pos-shift:sub-closing] restaurant=${tenant.restaurantId} ury_error=${err.code}`)
+    return { subClosings: [], subClosingError: err.message || 'Some sales could not be closed.' }
+  }
 }

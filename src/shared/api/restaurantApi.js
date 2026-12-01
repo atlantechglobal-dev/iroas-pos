@@ -90,6 +90,8 @@ export const restaurantApi = {
     apiRequest(`/restaurant/connections/${encodeURIComponent(kind)}/${encodeURIComponent(provider)}`, { method: 'PUT', body: payload }),
   deleteConnection: (kind, provider) =>
     apiRequest(`/restaurant/connections/${encodeURIComponent(kind)}/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
+  sendMessagingTest: (provider, to) =>
+    apiRequest(`/restaurant/connections/messaging/${encodeURIComponent(provider)}/test`, { method: 'POST', body: { to } }),
   sendDeliveryTestOrder: (provider) =>
     apiRequest(`/restaurant/connections/delivery/${encodeURIComponent(provider)}/test`, { method: 'POST', body: {} }),
   getPosBranch: () => apiRequest('/restaurant/pos-branch'),

@@ -1,7 +1,6 @@
 import { db } from '../infra/db.js'
 import { queueEmail, createNotification } from './identityService.js'
-import { isSmtpConfigured, sendEmail } from './emailService.js'
-import { sendWhatsAppForMessageType } from './whatsappService.js'
+import { sendGuestEmail, sendGuestWhatsApp } from './restaurantMessaging.js'
 import { formatMoney } from '../shared/money.js'
 
 function parseSettings(restaurant) {
@@ -17,22 +16,23 @@ function ownerWantsEmail(settings) {
   return settings.emailNotifs !== false
 }
 
-function insertJob({ restaurantId, orderId, kind, channel, toAddress, subject, body }) {
+function insertJob({ restaurantId, orderId, kind, channel, toAddress, subject, body, status = 'queued' }) {
   db.prepare(
     `INSERT INTO message_jobs
       (restaurant_id, order_id, kind, channel, to_address, subject, body, send_at, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), 'queued')`,
-  ).run(restaurantId, orderId || null, kind, channel, toAddress || null, subject || null, body)
+     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'), ?)`,
+  ).run(restaurantId, orderId || null, kind, channel, toAddress || null, subject || null, body, status)
 }
 
-async function deliverNow({ to, subject, body }) {
-  if (!to || !isSmtpConfigured()) {
-    queueEmail({ to, subject, body })
-    return
-  }
-  const result = await sendEmail({ to, subject, body })
-  if (!result.ok) {
-    queueEmail({ to, subject, body })
+/** Sends one guest email from the restaurant's account (or IROAS). False means the worker should retry. */
+async function deliverNow(restaurant, { to, subject, body }) {
+  if (!to) return false
+  try {
+    await sendGuestEmail(restaurant.id, { to, subject, body }, { fromName: restaurant.name })
+    return true
+  } catch (err) {
+    console.warn(`[order-email] restaurant=${restaurant.id} send failed: ${err.message}`)
+    return false
   }
 }
 
@@ -72,24 +72,22 @@ export async function onOrderCreated(restaurant, order) {
     .join('\n')
 
   if (order.email) {
+    const subject = `Order #${order.publicCode} received — ${restaurantName}`
+    const sent = await deliverNow(restaurant, { to: order.email, subject, body: guestBody })
     insertJob({
       restaurantId: restaurant.id,
       orderId: order.id,
       kind: 'order_confirmation',
       channel: 'email',
       toAddress: order.email,
-      subject: `Order #${order.publicCode} received — ${restaurantName}`,
+      subject,
       body: guestBody,
-    })
-    await deliverNow({
-      to: order.email,
-      subject: `Order #${order.publicCode} received — ${restaurantName}`,
-      body: guestBody,
+      status: sent ? 'sent' : 'queued',
     })
   }
 
   if (order.phone) {
-    await sendWhatsAppForMessageType('orderConfirmation', order.phone, [
+    await sendGuestWhatsApp(restaurant.id, 'orderConfirmation', order.phone, [
       order.guestName || 'there',
       order.publicCode,
       formatMoney(order.total),
@@ -115,20 +113,7 @@ export async function onOrderCreated(restaurant, order) {
     })
 
     if (ownerWantsEmail(settings) && restaurant.email) {
-      insertJob({
-        restaurantId: restaurant.id,
-        orderId: order.id,
-        kind: 'order_owner_alert',
-        channel: 'email',
-        toAddress: restaurant.email,
-        subject: `New order #${order.publicCode} — ${restaurantName}`,
-        body: ownerBody,
-      })
-      await deliverNow({
-        to: restaurant.email,
-        subject: `New order #${order.publicCode} — ${restaurantName}`,
-        body: ownerBody,
-      })
+      queueEmail({ to: restaurant.email, subject: `New order #${order.publicCode} — ${restaurantName}`, body: ownerBody })
     }
   }
 }

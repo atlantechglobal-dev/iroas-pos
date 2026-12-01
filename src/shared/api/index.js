@@ -81,6 +81,7 @@ export const api = {
   saveConnection: restaurantApi.saveConnection,
   deleteConnection: restaurantApi.deleteConnection,
   sendDeliveryTestOrder: restaurantApi.sendDeliveryTestOrder,
+  sendMessagingTest: restaurantApi.sendMessagingTest,
   getPosBranch: restaurantApi.getPosBranch,
   updatePosBranch: restaurantApi.updatePosBranch,
   advancePosKitchen: restaurantApi.advancePosKitchen,
