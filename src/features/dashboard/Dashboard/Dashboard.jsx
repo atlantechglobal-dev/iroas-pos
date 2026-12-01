@@ -60,13 +60,22 @@ function Dashboard() {
   const { user } = useAuth()
   const { displayRestaurant, restaurantStatus } = useRestaurant()
   const navigate = useNavigate()
-  const summary = usePosResource(api.getDashboard, { refreshMs: REFRESH_MS })
+  const [scope, setScope] = useState('branch')
+  const [branchCount, setBranchCount] = useState(0)
+  const summary = usePosResource(scope === 'all' ? api.getDashboardAll : api.getDashboard, { refreshMs: REFRESH_MS })
   const data = summary.status === 'ready' ? summary.data : null
   const currency = data?.currency
   const [tonightReservations, setTonightReservations] = useState([])
   const [activeReservationCount, setActiveReservationCount] = useState(null)
   const [arrivingSoonCount, setArrivingSoonCount] = useState(0)
   const [setup, setSetup] = useState(null)
+
+  useEffect(() => {
+    api
+      .getPosBranches()
+      .then((res) => setBranchCount(res?.data?.branches?.length || 0))
+      .catch(() => setBranchCount(0))
+  }, [])
 
   useEffect(() => {
     api
@@ -167,7 +176,29 @@ function Dashboard() {
             Here&apos;s how {displayRestaurant} is performing right now. Live data refreshes every 30 seconds.
           </p>
         </div>
+        {branchCount > 1 ? (
+          <div className="scope-toggle" role="group" aria-label="Dashboard scope">
+            <button type="button" className={scope === 'branch' ? 'is-on' : ''} onClick={() => setScope('branch')}>
+              This branch
+            </button>
+            <button type="button" className={scope === 'all' ? 'is-on' : ''} onClick={() => setScope('all')}>
+              All branches
+            </button>
+          </div>
+        ) : null}
       </div>
+
+      {data?.branches?.length ? (
+        <div className="branch-breakdown">
+          {data.branches.map((b) => (
+            <div key={b.label} className="branch-chip">
+              <small>{b.label}</small>
+              <strong>{formatMoney(b.today.revenue, currency)}</strong>
+              <span>{b.today.orders} orders today</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {posNotice ? <p className="empty-note">{posNotice}</p> : null}
       {data?.partial ? (

@@ -1,6 +1,62 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getActiveNavKey, getNavGroupsForUser } from '@/shared/lib/navGroups'
 import { prefetchNavKey } from '@/shared/lib/routePrefetch'
+import { api } from '@/shared/lib/api'
+import { getSelectedBranch, setSelectedBranch } from '@/shared/storage/authStorage'
+
+let branchCache = null
+
+export function refreshBranchCache(branches) {
+  branchCache = branches
+}
+
+/** Shown when the restaurant has more than one POS branch; switching reloads the page for that branch. */
+function BranchPicker() {
+  const [branches, setBranches] = useState(branchCache)
+  const selected = getSelectedBranch()
+
+  useEffect(() => {
+    if (branchCache) return
+    api
+      .getPosBranches()
+      .then((res) => {
+        branchCache = res?.data?.branches || []
+        setBranches(branchCache)
+      })
+      .catch(() => {
+        branchCache = []
+        setBranches([])
+      })
+  }, [])
+
+  useEffect(() => {
+    if (branches && selected !== 'main' && !branches.some((b) => b.key === selected)) {
+      setSelectedBranch('main')
+      if (branches.length) window.location.reload()
+    }
+  }, [branches, selected])
+
+  if (!branches || branches.length < 2) return null
+  return (
+    <label className="branch-picker">
+      <span>Branch</span>
+      <select
+        value={selected}
+        onChange={(event) => {
+          setSelectedBranch(event.target.value)
+          window.location.reload()
+        }}
+      >
+        {branches.map((b) => (
+          <option key={b.key} value={b.key}>
+            {b.label}
+            {b.primary ? ' (main)' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
 export function Sidebar({
   activeNav,
@@ -54,6 +110,8 @@ export function Sidebar({
           </svg>
         ) : null}
       </button>
+
+      {!isAdmin ? <BranchPicker /> : null}
 
       <nav className="nav" ref={navRef} aria-label={isAdmin ? 'Platform navigation' : 'Main navigation'}>
         {groups.map((group) => (

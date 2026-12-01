@@ -33,6 +33,9 @@ export const restaurantApi = {
   getPosTableOptions: () => apiRequest('/restaurant/pos-tables/options'),
   createPosTable: (payload) => apiRequest('/restaurant/pos-tables', { method: 'POST', body: payload }),
   getDashboard: () => apiRequest('/restaurant/dashboard'),
+  getDashboardAll: () => apiRequest('/restaurant/dashboard?scope=all'),
+  getPosBranches: () => apiRequest('/restaurant/pos-branches'),
+  createPosBranch: (payload) => apiRequest('/restaurant/pos-branches', { method: 'POST', body: payload }),
   getPosMenu: () => apiRequest('/restaurant/pos-menu'),
   getPosMenuOptions: () => apiRequest('/restaurant/pos-menu/options'),
   addPosItemStock: (code, qty) =>

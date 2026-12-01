@@ -1,7 +1,7 @@
 import { env } from '@/shared/config/env'
 import { MESSAGES } from '@/shared/constants/messages'
 import { ROUTES } from '@/shared/constants/routes'
-import { clearSession, getToken } from '@/shared/storage/authStorage'
+import { clearSession, getSelectedBranch, getToken } from '@/shared/storage/authStorage'
 
 export class ApiError extends Error {
   constructor(message, { status, data, code } = {}) {
@@ -34,6 +34,8 @@ export async function apiRequest(path, { method = 'GET', body, auth = true, sign
   if (auth) {
     const token = getToken()
     if (token) headers.Authorization = `Bearer ${token}`
+    const branch = getSelectedBranch()
+    if (branch && branch !== 'main') headers['X-IROAS-Branch'] = branch
   }
 
   let response

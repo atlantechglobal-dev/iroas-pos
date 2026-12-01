@@ -69,6 +69,7 @@ import { createUryCombo, deleteUryCombo, listUryCombos, setUryComboAvailable, up
 import { getUryPaymentSetup, saveUryPaymentModes, setUryDiscountEnabled, setUryDiscountLimits } from '../../integrations/ury/uryPaymentSetup.js'
 import { ACCOUNT_TYPES, PaymentDetailsError, defaultKind, getPaymentDetails, rememberEnabledModes, savePaymentDetails } from '../../services/paymentDetails.js'
 import { getUryBranch, updateUryBranch } from '../../integrations/ury/uryBranch.js'
+import { createBranch, listBranches, requestBranchId } from '../../integrations/ury/uryBranches.js'
 import { ConnectionError, deleteConnection, getConnection, listConnections, saveConnection } from '../../services/connections.js'
 import { DeliveryOrderError, ingestDeliveryOrder, recentDeliveryOrders, sampleDeliveryPayload } from '../../services/deliveryOrders.js'
 import { GuestOrderError } from '../../integrations/ury/urySelfOrdering.js'
@@ -935,7 +936,7 @@ router.post('/tables/sync-from-pos', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const posTables = await listUryTables(tenant)
     const tables = syncDiningTablesFromPos(restaurant.id, posTables)
     console.info(`[tables:sync-pos] restaurant=${restaurant.id} synced=${tables.length}`)
@@ -969,6 +970,9 @@ function sendPosError(res, err, { label, restaurantId, unavailableMessage }) {
     return res.status(err.status).json({ success: false, code: err.code, error: err.message })
   }
   if (err instanceof IntegrationError) {
+    if (err.code === 'branch_not_found') {
+      return res.status(404).json({ success: false, code: 'branch_not_found', error: 'This branch no longer exists. Choose another branch.' })
+    }
     if (err.code === 'mapping_invalid') {
       invalidateUryTenant(restaurantId)
       console.warn(`[${label}] restaurant=${restaurantId} mapping_invalid reason=${err.reason || 'unknown'}`)
@@ -997,7 +1001,7 @@ router.get('/pos-tables/options', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryTableOptions(tenant)
     res.json({ success: true, data })
   } catch (err) {
@@ -1013,7 +1017,7 @@ router.post('/pos-tables', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const tables = await createUryTable(tenant, req.body || {})
     console.info(`[pos-tables:create] restaurant=${restaurant.id} table=${req.body?.name || ''}`)
     res.status(201).json({ success: true, data: { tables } })
@@ -1031,7 +1035,7 @@ router.get('/pos-tables', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const tables = await listUryTables(tenant)
     res.json({ success: true, data: { tables } })
   } catch (err) {
@@ -1047,15 +1051,29 @@ router.get('/dashboard', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
-    const [orders, tables, menu] = await Promise.all([
-      listUryOrders(tenant),
-      listUryTables(tenant),
-      getUryMenu(tenant).catch(() => null),
-    ])
-    const items = (menu?.categories || []).flatMap((category) => category.items || [])
-    const currency = menu?.currency || orders.find((order) => order.currency)?.currency || ''
-    res.json({ success: true, data: buildDashboardSummary({ orders, tables, items, currency, timezone: restaurant.timezone }) })
+    const branches = listBranches(restaurant.id)
+    const scopeAll = req.query.scope === 'all' && branches.length > 1
+    const targets = scopeAll ? branches : [{ id: requestBranchId(req), label: '' }]
+    const loaded = await Promise.all(
+      targets.map(async (target) => {
+        const tenant = await resolveUryTenant(restaurant.id, target.id)
+        const [orders, tables, menu] = await Promise.all([listUryOrders(tenant), listUryTables(tenant), getUryMenu(tenant).catch(() => null)])
+        return { target, orders, tables, menu }
+      }),
+    )
+    const orders = loaded.flatMap((l) => l.orders)
+    const tables = loaded.flatMap((l) => l.tables)
+    const items = loaded.flatMap((l) => (l.menu?.categories || []).flatMap((category) => category.items || []))
+    const currency = loaded.find((l) => l.menu?.currency)?.menu.currency || orders.find((order) => order.currency)?.currency || ''
+    const summary = buildDashboardSummary({ orders, tables, items, currency, timezone: restaurant.timezone })
+    if (scopeAll) {
+      summary.scope = 'all'
+      summary.branches = loaded.map((l) => ({
+        label: l.target.label,
+        today: buildDashboardSummary({ orders: l.orders, tables: l.tables, items: [], currency, timezone: restaurant.timezone }).today,
+      }))
+    }
+    res.json({ success: true, data: summary })
   } catch (err) {
     sendPosError(res, err, {
       label: 'dashboard',
@@ -1069,7 +1087,7 @@ router.get('/pos-menu', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryMenu(tenant)
     res.json({ success: true, data })
   } catch (err) {
@@ -1085,7 +1103,7 @@ router.get('/pos-menu/options', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryMenuOptions(tenant)
     res.json({ success: true, data })
   } catch (err) {
@@ -1102,7 +1120,7 @@ router.post('/pos-menu/items', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await createUryMenuItem(tenant, req.body || {})
     console.info(`[pos-menu:create-item] restaurant=${restaurant.id} menu=${req.body?.menu || ''}`)
     res.status(201).json({ success: true, data })
@@ -1120,7 +1138,7 @@ router.post('/pos-menu/courses', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await createUryCourse(tenant, req.body || {})
     res.status(201).json({ success: true, data })
   } catch (err) {
@@ -1137,7 +1155,7 @@ router.post('/pos-menu/menus', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await createUryMenuDoc(tenant, req.body || {})
     res.status(201).json({ success: true, data })
   } catch (err) {
@@ -1154,7 +1172,7 @@ router.post('/pos-menu/items/:code/stock', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await addUryItemStock(tenant, req.params.code, req.body?.qty)
     console.info(`[pos-menu:stock] restaurant=${restaurant.id} item=${req.params.code}`)
     res.json({ success: true, data })
@@ -1172,7 +1190,7 @@ router.delete('/pos-menu/items/:id', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const { menu, outcome } = await deleteUryMenuItem(tenant, req.params.id)
     console.info(`[pos-menu:delete] restaurant=${restaurant.id} row=${req.params.id} outcome=${outcome}`)
     res.json({ success: true, data: menu, outcome })
@@ -1192,7 +1210,7 @@ router.patch('/pos-menu/items/:id', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const { available, price, name, course, description } = req.body || {}
     const data = await updateUryMenuItem(tenant, req.params.id, { available, price, name, course, description })
     console.info(`[pos-menu:update] restaurant=${restaurant.id} row=${req.params.id}`)
@@ -1213,7 +1231,7 @@ router.post('/pos-menu/active', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await setActiveUryMenu(tenant, req.body?.menu)
     console.info(`[pos-menu:activate] restaurant=${restaurant.id} menu=${req.body?.menu || ''}`)
     res.json({ success: true, data })
@@ -1233,7 +1251,7 @@ router.get('/pos-tables/qr', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const tables = await listUryTableQrCodes(tenant)
     res.json({ success: true, data: { tables, guestOrdering: Boolean(getUryFeatures(restaurant.id)?.guestOrdering) } })
   } catch (err) {
@@ -1249,7 +1267,7 @@ router.get('/pos-shift', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryShift(tenant)
     res.json({ success: true, data })
   } catch (err) {
@@ -1265,7 +1283,7 @@ router.post('/pos-shift/open', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await openUryShift(tenant, {
       openingAmount: req.body?.openingAmount,
       balanceDetails: req.body?.balanceDetails,
@@ -1285,7 +1303,7 @@ router.post('/pos-shift/close', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await closeUryShift(tenant)
     console.info(`[pos-shift] restaurant=${restaurant.id} close entry=${data.closedEntry || 'already-closed'}`)
     res.json({ success: true, data })
@@ -1302,7 +1320,7 @@ router.get('/pos-orders', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const orders = attachKitchenProgress(restaurant.id, await listUryOrders(tenant))
     res.json({ success: true, data: { orders, fetchedAt: new Date().toISOString() } })
   } catch (err) {
@@ -1337,7 +1355,7 @@ router.get('/pos-orders/:invoiceId/bill', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryInvoiceBill(tenant, req.params.invoiceId)
     res.json({ success: true, data })
   } catch (err) {
@@ -1353,7 +1371,7 @@ router.post('/pos-orders/:invoiceId/pay', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await payUryInvoice(tenant, req.params.invoiceId, req.body || {})
     console.info(`[pos-orders:pay] restaurant=${restaurant.id} invoice=${data.invoice}`)
     res.json({ success: true, data })
@@ -1372,7 +1390,7 @@ function posRoute(method, path, label, unavailableMessage, handler, { status = 2
     const restaurant = getPosRestaurant(req, res)
     if (!restaurant) return
     try {
-      const tenant = await resolveUryTenant(restaurant.id)
+      const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
       const data = await handler(tenant, req)
       if (method !== 'get') console.info(`[${label}] restaurant=${restaurant.id}`)
       res.status(status).json({ success: true, data })
@@ -1509,6 +1527,24 @@ connectionRoute('post', '/connections/delivery/:provider/test', async (restauran
   return { result, view: integrationsView(restaurant) }
 })
 
+router.get('/pos-branches', (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  res.json({ success: true, data: { branches: listBranches(restaurant.id) } })
+})
+
+router.post('/pos-branches', async (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    const branches = await createBranch(restaurant.id, req.body || {})
+    console.info(`[pos-branches:create] restaurant=${restaurant.id} branches=${branches.length}`)
+    res.status(201).json({ success: true, data: { branches } })
+  } catch (err) {
+    sendPosError(res, err, { label: 'pos-branches:create', restaurantId: restaurant.id, unavailableMessage: 'Could not create the branch. Please try again.' })
+  }
+})
+
 posRoute('get', '/pos-branch', 'pos-branch', 'Branch details are temporarily unavailable. Please try again.', (tenant) => getUryBranch(tenant))
 posRoute('put', '/pos-branch', 'pos-branch:update', 'Could not save branch details. Please try again.', (tenant, req) =>
   updateUryBranch(tenant, req.body || {}),
@@ -1518,7 +1554,7 @@ router.post('/pos-orders/:invoiceId/cancel', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await cancelUryInvoice(tenant, req.params.invoiceId, req.body || {})
     console.info(`[pos-orders:cancel] restaurant=${restaurant.id} invoice=${data.invoice}`)
     res.json({ success: true, data })
@@ -1535,7 +1571,7 @@ router.post('/pos-orders/:invoiceId/print', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await printUryInvoice(tenant, req.params.invoiceId)
     res.json({ success: true, data })
   } catch (err) {
@@ -1551,7 +1587,7 @@ router.get('/pos-order-menu', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryOrderMenu(tenant, req.query.table)
     res.json({ success: true, data })
   } catch (err) {
@@ -1567,7 +1603,7 @@ router.post('/pos-orders', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const { table, customer, items, pax, comments, requestId } = req.body || {}
     const data = await placeOnce(restaurant.id, requestId, () =>
       placeUryOrder(tenant, { table, customer, items, pax, comments }),
@@ -1587,7 +1623,7 @@ router.post('/pos-customers', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const { name, phone } = req.body || {}
     const data = await findOrCreateUryCustomer(tenant, { name, phone })
     res.status(data.created ? 201 : 200).json({ success: true, data })
@@ -1604,7 +1640,7 @@ router.get('/pos-customers', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const customers = await listUryCustomers(tenant)
     res.json({ success: true, data: { customers } })
   } catch (err) {
@@ -1631,7 +1667,7 @@ router.get('/pos-staff', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await listUryStaff(tenant)
     res.json({ success: true, data })
   } catch (err) {
@@ -1643,7 +1679,7 @@ router.get('/pos-staff/:id', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await getUryStaffUser(tenant, req.params.id)
     res.json({ success: true, data })
   } catch (err) {
@@ -1655,7 +1691,7 @@ router.post('/pos-staff', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await createUryStaffUser(tenant, req.body || {})
     res.status(201).json({ success: true, data })
   } catch (err) {
@@ -1667,7 +1703,7 @@ router.delete('/pos-staff/:id', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await deleteUryStaffUser(tenant, req.params.id)
     res.json({ success: true, data })
   } catch (err) {
@@ -1679,7 +1715,7 @@ router.patch('/pos-staff/:id', async (req, res) => {
   const restaurant = getPosRestaurant(req, res)
   if (!restaurant) return
   try {
-    const tenant = await resolveUryTenant(restaurant.id)
+    const tenant = await resolveUryTenant(restaurant.id, requestBranchId(req))
     const data = await updateUryStaffUser(tenant, req.params.id, req.body || {})
     res.json({ success: true, data })
   } catch (err) {

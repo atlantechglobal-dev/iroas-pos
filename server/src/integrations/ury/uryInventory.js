@@ -18,7 +18,11 @@ async function posContext(tenant) {
     filters: { company, is_group: 0 },
     limit: 100,
   })
-  const usable = warehouses.filter((w) => w.disabled !== 1 && !/transit|work in progress/i.test(w.name))
+  const own = tenant.warehouses?.length ? new Set(tenant.warehouses) : null
+  const others = new Set(tenant.excludeWarehouses || [])
+  const usable = warehouses.filter(
+    (w) => w.disabled !== 1 && !/transit|work in progress/i.test(w.name) && (own ? own.has(w.name) : !others.has(w.name)),
+  )
   usable.sort((a, b) => (a.name === profile.warehouse ? -1 : b.name === profile.warehouse ? 1 : a.name.localeCompare(b.name)))
   return { company, posWarehouse: profile.warehouse || '', currency: profile.currency || '', warehouses: usable.map((w) => w.name) }
 }

@@ -7,7 +7,8 @@
 
 import { db } from '../../infra/db.js'
 import { getEnv, isProd } from '../../config/env.js'
-import { getUryBaseUrl, UryError } from './uryClient.js'
+import { createUryClient, getUryBaseUrl, UryError } from './uryClient.js'
+import { openSecret } from '../../services/secretBox.js'
 import { getTenantClient, isValidCredentialRef } from './uryCredentials.js'
 
 export class IntegrationError extends Error {
@@ -168,7 +169,70 @@ function cacheKey(row) {
  *   { restaurantId, uryRestaurant, branch, posProfile, selfOrderingProfile, integrationUser, client }
  * Throws IntegrationError('not_connected' | 'mapping_invalid').
  */
-export async function resolveUryTenant(restaurantId) {
+export function listBranchRows(restaurantId) {
+  return db.prepare(`SELECT * FROM restaurant_branches WHERE restaurant_id = ? AND status = 'active' ORDER BY id`).all(restaurantId)
+}
+
+function branchWarehouses(row) {
+  try {
+    const list = JSON.parse(row.warehouses_json || '[]')
+    return Array.isArray(list) ? list : []
+  } catch {
+    return []
+  }
+}
+
+/** An extra branch: its own URY login, checked against the stored branch and POS profile. */
+async function resolveBranchTenant(restaurantId, branchId) {
+  const primary = getUryIntegration(restaurantId)
+  if (!primary || primary.status !== 'active') throw notConnected()
+  const row = db.prepare(`SELECT * FROM restaurant_branches WHERE id = ? AND restaurant_id = ? AND status = 'active'`).get(branchId, restaurantId)
+  if (!row) throw new IntegrationError('branch_not_found', 'Branch not found.')
+
+  const cacheId = `${restaurantId}:b${row.id}`
+  const key = [row.id, row.ury_branch, row.ury_pos_profile, row.credential_enc, primary.ury_base_url, primary.ury_site_name].join('\u0000')
+  const hit = verifiedTenants.get(cacheId)
+  if (hit && hit.key === key && hit.expires > Date.now()) return hit.tenant
+
+  const cred = openSecret(row.credential_enc)
+  if (!cred?.apiKey || !cred?.apiSecret) throw invalid('credentials_missing')
+  const client = createUryClient({
+    baseUrl: primary.ury_base_url || getUryBaseUrl(),
+    siteName: primary.ury_site_name || '',
+    apiKey: cred.apiKey,
+    apiSecret: cred.apiSecret,
+  })
+  const user = await check(() => client.getLoggedUser(), 'credentials_rejected')
+  if (user !== row.integration_user) throw invalid('credentials_rejected')
+  let effective
+  try {
+    effective = (await client.get('ury.ury_pos.api.getPosProfile'))?.message || {}
+  } catch (err) {
+    if (err instanceof UryError && err.status >= 400 && !['unreachable', 'timeout'].includes(err.code)) throw invalid('user_branch_unresolved')
+    throw err
+  }
+  if (effective.branch !== row.ury_branch) throw invalid('user_branch_mismatch')
+  if (effective.pos_profile !== row.ury_pos_profile) throw invalid('pos_profile_mismatch')
+
+  const tenant = Object.freeze({
+    restaurantId,
+    branchId: row.id,
+    branchLabel: row.label,
+    uryRestaurant: row.external_restaurant,
+    branch: row.ury_branch,
+    posProfile: row.ury_pos_profile,
+    selfOrderingProfile: row.ury_self_ordering_profile || null,
+    integrationUser: user,
+    warehouses: branchWarehouses(row),
+    client,
+  })
+  verifiedTenants.set(cacheId, { key, tenant, expires: Date.now() + VERIFY_TTL_MS })
+  return tenant
+}
+
+/** `branchId`: null/undefined for the primary branch, or a restaurant_branches id. */
+export async function resolveUryTenant(restaurantId, branchId = null) {
+  if (branchId) return resolveBranchTenant(restaurantId, branchId)
   const row = getUryIntegration(restaurantId)
   if (!row || row.status !== 'active') throw notConnected()
   if (!row.ury_base_url && !getUryBaseUrl()) throw notConnected()
@@ -197,11 +261,14 @@ export async function resolveUryTenant(restaurantId) {
 
   const tenant = Object.freeze({
     restaurantId,
+    branchId: null,
+    branchLabel: row.ury_branch,
     uryRestaurant: row.external_restaurant,
     branch: row.ury_branch,
     posProfile: row.ury_pos_profile,
     selfOrderingProfile: row.ury_self_ordering_profile || null,
     integrationUser: user,
+    excludeWarehouses: listBranchRows(restaurantId).flatMap(branchWarehouses),
     client,
   })
   verifiedTenants.set(restaurantId, { key, tenant, expires: Date.now() + VERIFY_TTL_MS })
@@ -210,7 +277,9 @@ export async function resolveUryTenant(restaurantId) {
 
 /** Forces re-verification on the next request (e.g. after URY rejected the credential). */
 export function invalidateUryTenant(restaurantId) {
-  verifiedTenants.delete(restaurantId)
+  for (const key of [...verifiedTenants.keys()]) {
+    if (key === restaurantId || String(key).startsWith(`${restaurantId}:`)) verifiedTenants.delete(key)
+  }
 }
 
 export function clearUryTenantCache() {

@@ -5,7 +5,9 @@ import { useToast } from '@/shared/ui/feedback/ToastProvider'
 import { usePosResource } from '@/shared/hooks/usePosResource'
 import { api } from '@/shared/lib/api'
 import { ROUTES } from '@/shared/constants/routes'
-import { PosResourceNote } from '@/features/dashboard/PosAdmin/posAdminShared'
+import { Modal, PosResourceNote } from '@/features/dashboard/PosAdmin/posAdminShared'
+import { getSelectedBranch, setSelectedBranch } from '@/shared/storage/authStorage'
+import { refreshBranchCache } from '@/shared/ui/layout/Sidebar'
 import '@/features/dashboard/PosAdmin/PosAdmin.css'
 
 const ADDRESS_FIELDS = [
@@ -21,6 +23,154 @@ const ADDRESS_FIELDS = [
 
 function formFrom(data) {
   return { taxId: data?.taxId || '', address: { ...(data?.address || {}) } }
+}
+
+function AddBranchModal({ onClose, onCreated }) {
+  const toast = useToast()
+  const [form, setForm] = useState({ name: '', taxId: '', copyMenu: true, address: { address_line1: '', city: '', state: '', pincode: '', phone: '' } })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const setAddress = (patch) => setForm((f) => ({ ...f, address: { ...f.address, ...patch } }))
+
+  const submit = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await api.createPosBranch(form)
+      toast.success(`${form.name.trim()} is ready in your POS.`)
+      onCreated(res?.data?.branches || [], form.name.trim())
+    } catch (err) {
+      setError(err?.message || 'Could not create the branch.')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal
+      wide
+      title="Add a branch"
+      subtitle="We set the new branch up in your POS by copying this branch: menu and prices, payment methods, kitchen, opening hours and discount settings. It gets its own stock, tables and staff."
+      busy={busy}
+      onClose={onClose}
+      onSubmit={submit}
+      footer={
+        <footer>
+          <button type="button" disabled={busy} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="is-primary" disabled={busy || form.name.trim().length < 2}>
+            {busy ? 'Creating branch… this takes a few seconds' : 'Create branch'}
+          </button>
+        </footer>
+      }
+    >
+      <div className="pa-grid-2">
+        <label>
+          Branch name
+          <input autoFocus maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Sandton" />
+        </label>
+        <label>
+          VAT number (optional)
+          <input maxLength={40} value={form.taxId} onChange={(e) => setForm({ ...form, taxId: e.target.value })} />
+        </label>
+        <label style={{ gridColumn: '1 / -1' }}>
+          Street address
+          <input value={form.address.address_line1} onChange={(e) => setAddress({ address_line1: e.target.value })} />
+        </label>
+        <label>
+          City
+          <input value={form.address.city} onChange={(e) => setAddress({ city: e.target.value })} />
+        </label>
+        <label>
+          Province
+          <input value={form.address.state} onChange={(e) => setAddress({ state: e.target.value })} />
+        </label>
+        <label>
+          Postal code
+          <input value={form.address.pincode} onChange={(e) => setAddress({ pincode: e.target.value })} />
+        </label>
+        <label>
+          Phone
+          <input type="tel" value={form.address.phone} onChange={(e) => setAddress({ phone: e.target.value })} />
+        </label>
+      </div>
+      <label style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <input type="checkbox" checked={form.copyMenu} onChange={(e) => setForm({ ...form, copyMenu: e.target.checked })} style={{ height: 18, width: 18 }} />
+        Copy this branch&apos;s menu and prices
+      </label>
+      {error ? <p className="pa-error">{error}</p> : null}
+    </Modal>
+  )
+}
+
+function BranchList() {
+  const [branches, setBranches] = useState(null)
+  const [adding, setAdding] = useState(false)
+  const [created, setCreated] = useState('')
+  const selected = getSelectedBranch()
+
+  useEffect(() => {
+    api
+      .getPosBranches()
+      .then((res) => setBranches(res?.data?.branches || []))
+      .catch(() => setBranches([]))
+  }, [])
+
+  if (!branches?.length) return null
+  const switchTo = (key) => {
+    setSelectedBranch(key)
+    window.location.reload()
+  }
+
+  return (
+    <section className="pa-card">
+      <div className="pa-card-head">
+        <div>
+          <h2>Your branches</h2>
+          <p className="pa-sub">Each branch has its own menu, stock, tables, staff and shifts. Switch branch from the sidebar or here.</p>
+        </div>
+        <button type="button" className="pa-btn is-primary" onClick={() => setAdding(true)}>
+          + Add branch
+        </button>
+      </div>
+      {created ? (
+        <p className="pa-note">
+          {created} is ready. Switch to it to add tables and staff, and receive its first stock.
+        </p>
+      ) : null}
+      <div className="pa-combo-grid">
+        {branches.map((b) => (
+          <article key={b.key} className="pa-combo">
+            <div className="pa-combo-top">
+              <div>
+                <h3>{b.label}</h3>
+                <p className="pa-sub">{b.restaurant}</p>
+              </div>
+              {b.key === selected ? <span className="pa-pill">Viewing</span> : b.primary ? <span className="pa-pill is-muted">Main</span> : null}
+            </div>
+            <div className="pa-combo-foot">
+              <div className="pa-row-actions">
+                <button type="button" className="pa-btn is-small" disabled={b.key === selected} onClick={() => switchTo(b.key)}>
+                  {b.key === selected ? 'Current branch' : 'Switch to this branch'}
+                </button>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+      {adding ? (
+        <AddBranchModal
+          onClose={() => setAdding(false)}
+          onCreated={(next, name) => {
+            setBranches(next)
+            refreshBranchCache(next)
+            setCreated(name)
+            setAdding(false)
+          }}
+        />
+      ) : null}
+    </section>
+  )
 }
 
 function Branch() {
@@ -65,6 +215,8 @@ function Branch() {
       </div>
 
       <PosResourceNote resource={branch} what="branch details" />
+
+      {data ? <BranchList /> : null}
 
       {data ? (
         <>

@@ -34,7 +34,8 @@ async function suggestProduct(barcode) {
     const body = await res.json()
     const p = body?.status === 1 ? body.product : null
     if (!p?.product_name) return null
-    const name = [p.brands?.split(',')[0]?.trim(), p.product_name, p.quantity].filter(Boolean).join(' ')
+    const quantity = p.quantity && !p.product_name.toLowerCase().includes(String(p.quantity).toLowerCase()) ? p.quantity : ''
+    const name = [p.product_name, quantity].filter(Boolean).join(' ')
     return { name: name.slice(0, 140), source: 'Open Food Facts' }
   } catch {
     return null

@@ -711,6 +711,26 @@ db.exec(`
   if (!cols.some((c) => c.name === 'ury_customer')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN ury_customer TEXT')
 }
 
+// Extra URY branches of a restaurant (the primary branch stays in restaurant_integrations).
+// Each has its own URY login (sealed in credential_enc) because URY ties a user to one branch.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS restaurant_branches (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    ury_branch TEXT NOT NULL,
+    external_restaurant TEXT NOT NULL,
+    ury_pos_profile TEXT NOT NULL,
+    ury_self_ordering_profile TEXT,
+    warehouses_json TEXT NOT NULL DEFAULT '[]',
+    integration_user TEXT NOT NULL,
+    credential_enc TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (restaurant_id, ury_branch)
+  );
+`)
+
 // Owner-managed integrations (payment gateways, delivery partners, directories, own email/WhatsApp).
 // Secrets are sealed with secretBox; webhook_token identifies inbound partner calls.
 db.exec(`
