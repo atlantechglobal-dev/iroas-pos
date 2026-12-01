@@ -80,9 +80,10 @@ def validate_discount(doc, method=None):
         return
     allowed = max(flt(rules["limits"].get(r, 0)) for r in held)
     if pct > allowed + 0.001:
+        who = _("the owner") if "URY Manager" in held else _("a manager")
         frappe.throw(
-            _("Your role can give at most {0}% discount. Ask a manager to apply {1}%.").format(
-                frappe.format(allowed, {"fieldtype": "Float", "precision": 2}), frappe.format(pct, {"fieldtype": "Float", "precision": 2})
+            _("Your role can give at most {0}% discount. Ask {1} to apply {2}%.").format(
+                frappe.format(allowed, {"fieldtype": "Float", "precision": 2}), who, frappe.format(pct, {"fieldtype": "Float", "precision": 2})
             ),
             title=_("Discount limit"),
         )

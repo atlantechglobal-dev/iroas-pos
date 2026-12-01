@@ -4,6 +4,7 @@ import { useToast } from '@/shared/ui/feedback/ToastProvider'
 import { usePosResource } from '@/shared/hooks/usePosResource'
 import { api } from '@/shared/lib/api'
 import { Modal, PosResourceNote, money, qty } from '@/features/dashboard/PosAdmin/posAdminShared'
+import { ItemBarcodeModal, ScanStockModal, printLabels } from '@/features/dashboard/PosAdmin/Barcodes'
 import '@/features/dashboard/PosAdmin/PosAdmin.css'
 
 const MOVE_TYPES = [
@@ -271,6 +272,9 @@ function Inventory() {
   const [groupFilter, setGroupFilter] = useState('')
   const [moving, setMoving] = useState(null)
   const [adding, setAdding] = useState(false)
+  const [barcodeItem, setBarcodeItem] = useState(null)
+  const [scanning, setScanning] = useState(false)
+  const pageToast = useToast()
   const data = inventory.data
 
   const items = useMemo(() => {
@@ -299,6 +303,19 @@ function Inventory() {
     else inventory.reload()
     setMoving(null)
     setAdding(false)
+    setScanning(false)
+  }
+
+  const updateBarcodes = (code, barcodes) =>
+    inventory.replaceData((current) => ({ ...current, items: current.items.map((i) => (i.code === code ? { ...i, barcodes } : i)) }))
+
+  const printAll = () => {
+    const labels = items.filter((i) => i.barcodes?.length).map((i) => ({ name: i.name, barcode: i.barcodes[0] }))
+    if (!labels.length) {
+      pageToast.info('No item in this list has a barcode yet. Click "+ Add" in the Barcode column to add one.')
+      return
+    }
+    if (!printLabels(labels)) pageToast.info('Allow pop-ups to print labels.')
   }
 
   return (
@@ -317,8 +334,14 @@ function Inventory() {
             <button type="button" className="pa-btn" onClick={inventory.reload}>
               Refresh
             </button>
-            <button type="button" className="pa-btn is-primary" onClick={() => setAdding(true)}>
+            <button type="button" className="pa-btn" onClick={printAll}>
+              Print labels
+            </button>
+            <button type="button" className="pa-btn" onClick={() => setAdding(true)}>
               Add stock item
+            </button>
+            <button type="button" className="pa-btn is-primary" onClick={() => setScanning(true)}>
+              Scan stock in
             </button>
           </div>
         ) : null}
@@ -369,6 +392,7 @@ function Inventory() {
                   <tr>
                     <th>Item</th>
                     <th>Group</th>
+                    <th>Barcode</th>
                     {data.warehouses.map((w) => (
                       <th key={w} className="num">
                         {shortWarehouse(w)}
@@ -388,6 +412,12 @@ function Inventory() {
                         <small>{item.code}</small>
                       </td>
                       <td>{item.group}</td>
+                      <td>
+                        <button type="button" className="pa-link-btn pa-barcode-cell" onClick={() => setBarcodeItem(item)}>
+                          {item.barcodes?.[0] || '+ Add'}
+                          {item.barcodes?.length > 1 ? ` +${item.barcodes.length - 1}` : ''}
+                        </button>
+                      </td>
                       {data.warehouses.map((w) => (
                         <td key={w} className="num">
                           {qty(item.stock[w] || 0)}
@@ -479,6 +509,8 @@ function Inventory() {
           onDone={applyUpdate}
         />
       ) : null}
+      {barcodeItem ? <ItemBarcodeModal item={barcodeItem} onClose={() => setBarcodeItem(null)} onChanged={updateBarcodes} /> : null}
+      {scanning && data ? <ScanStockModal inventory={data} onClose={() => setScanning(false)} onDone={applyUpdate} /> : null}
       {adding && data ? <AddStockItemModal inventory={data} onClose={() => setAdding(false)} onDone={applyUpdate} /> : null}
     </DashboardLayout>
   )

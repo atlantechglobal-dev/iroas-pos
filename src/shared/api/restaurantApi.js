@@ -62,6 +62,11 @@ export const restaurantApi = {
   getPosInventory: () => apiRequest('/restaurant/pos-inventory'),
   movePosStock: (payload) => apiRequest('/restaurant/pos-inventory/moves', { method: 'POST', body: payload }),
   createPosStockItem: (payload) => apiRequest('/restaurant/pos-inventory/items', { method: 'POST', body: payload }),
+  receiveScannedStock: (payload) => apiRequest('/restaurant/pos-inventory/scan-receive', { method: 'POST', body: payload }),
+  lookupBarcode: (code) => apiRequest(`/restaurant/pos-barcodes/lookup?code=${encodeURIComponent(code)}`),
+  assignBarcode: (item, barcode) => apiRequest('/restaurant/pos-barcodes', { method: 'POST', body: { item, barcode } }),
+  generateBarcode: (item) => apiRequest('/restaurant/pos-barcodes/generate', { method: 'POST', body: { item } }),
+  removeBarcode: (item, barcode) => apiRequest('/restaurant/pos-barcodes/remove', { method: 'POST', body: { item, barcode } }),
   getPosCombos: () => apiRequest('/restaurant/pos-combos'),
   createPosCombo: (payload) => apiRequest('/restaurant/pos-combos', { method: 'POST', body: payload }),
   updatePosCombo: (code, payload) =>

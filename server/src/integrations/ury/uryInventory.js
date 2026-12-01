@@ -3,6 +3,7 @@
 
 import { UryError } from './uryClient.js'
 import { PosEditError, cleanText, rethrowPosEdit, roundQty } from './posEditError.js'
+import { assignUryBarcode, listUryBarcodes } from './uryBarcodes.js'
 
 const LOW_STOCK = 5
 const MAX_QTY = 1_000_000
@@ -34,7 +35,7 @@ async function optionalList(client, doctype, opts) {
 export async function getUryInventory(tenant) {
   const ctx = await posContext(tenant)
   const { client } = tenant
-  const [items, bins, ledger, uoms, groups] = await Promise.all([
+  const [items, bins, ledger, uoms, groups, barcodes] = await Promise.all([
     client.getList('Item', {
       fields: ['name', 'item_name', 'item_group', 'stock_uom', 'valuation_rate'],
       filters: { is_stock_item: 1, disabled: 0 },
@@ -58,6 +59,7 @@ export async function getUryInventory(tenant) {
       : [],
     optionalList(client, 'UOM', { fields: ['name'], filters: [['name', 'in', UOM_CHOICES]], limit: 20 }),
     optionalList(client, 'Item Group', { fields: ['name'], filters: { is_group: 0 }, limit: 100 }),
+    listUryBarcodes(tenant),
   ])
 
   const qtyByItem = new Map()
@@ -84,6 +86,7 @@ export async function getUryInventory(tenant) {
       stock,
       total,
       atPos,
+      barcodes: (barcodes[item.name] || []).map((b) => b.barcode),
       status: total <= 0 ? 'out' : atPos <= LOW_STOCK ? 'low' : 'ok',
     }
   })
@@ -119,14 +122,17 @@ function amount(value, label) {
   return roundQty(qty)
 }
 
-async function postStockEntry(tenant, ctx, { type, item, qty, from, to, rate, note }) {
-  const line = { item_code: item, qty }
-  if (from) line.s_warehouse = from
-  if (to) line.t_warehouse = to
-  if (type === 'receive') {
-    if (rate > 0) line.basic_rate = rate
-    else line.allow_zero_valuation_rate = 1
-  }
+async function postStockEntry(tenant, ctx, { type, item, qty, from, to, rate, note, lines }) {
+  const rows = (lines || [{ item, qty, rate }]).map((entry) => {
+    const line = { item_code: entry.item, qty: entry.qty }
+    if (from) line.s_warehouse = from
+    if (to) line.t_warehouse = to
+    if (type === 'receive') {
+      if (entry.rate > 0) line.basic_rate = entry.rate
+      else line.allow_zero_valuation_rate = 1
+    }
+    return line
+  })
   try {
     const inserted = await tenant.client.post('frappe.client.insert', {
       doc: {
@@ -135,7 +141,7 @@ async function postStockEntry(tenant, ctx, { type, item, qty, from, to, rate, no
         purpose: ENTRY_TYPES[type],
         company: ctx.company,
         remarks: note ? `IROAS: ${note}` : 'IROAS owner panel',
-        items: [line],
+        items: rows,
       },
     })
     const doc = inserted?.message
@@ -205,6 +211,35 @@ export async function moveUryStock(tenant, input = {}) {
   return { entry, inventory: await getUryInventory(tenant) }
 }
 
+/** Scan-to-stock: one Material Receipt for all scanned lines. input: { warehouse, lines: [{ item, qty }], note } */
+export async function receiveScannedStock(tenant, input = {}) {
+  const ctx = await posContext(tenant)
+  const warehouse = cleanText(input.warehouse)
+  if (!ctx.warehouses.includes(warehouse)) throw new PosEditError('invalid_warehouse', 'Choose the warehouse to receive into.')
+  const merged = new Map()
+  for (const line of Array.isArray(input.lines) ? input.lines.slice(0, 200) : []) {
+    const item = cleanText(line?.item)
+    if (!item) continue
+    merged.set(item, roundQty((merged.get(item) || 0) + amount(line?.qty, 'quantity')))
+  }
+  if (!merged.size) throw new PosEditError('lines_required', 'Scan at least one item.')
+  const codes = [...merged.keys()]
+  const known = await tenant.client.getList('Item', {
+    fields: ['name', 'is_stock_item', 'disabled'],
+    filters: [['name', 'in', codes]],
+    limit: codes.length,
+  })
+  const bad = codes.filter((code) => !known.some((row) => row.name === code && row.is_stock_item === 1 && row.disabled !== 1))
+  if (bad.length) throw new PosEditError('item_not_found', `These items do not keep stock: ${bad.join(', ')}.`, { status: 404 })
+  const entry = await postStockEntry(tenant, ctx, {
+    type: 'receive',
+    to: warehouse,
+    lines: codes.map((item) => ({ item, qty: merged.get(item) })),
+    note: cleanText(input.note, 200) || 'Scanned stock',
+  })
+  return { entry, received: codes.length, inventory: await getUryInventory(tenant) }
+}
+
 function itemCode(name) {
   return name.normalize('NFKD').replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 20) || 'STOCK'
 }
@@ -247,6 +282,7 @@ export async function createUryStockItem(tenant, input = {}) {
   } catch (err) {
     rethrowPosEdit(err, 'Your POS login cannot add items.')
   }
+  if (cleanText(input.barcode)) await assignUryBarcode(tenant, code, input.barcode)
   if (opening > 0) {
     const to = ctx.warehouses.includes(input.warehouse) ? input.warehouse : ctx.warehouses.find((w) => /stores/i.test(w)) || ctx.posWarehouse
     await postStockEntry(tenant, ctx, { type: 'receive', item: code, qty: roundQty(opening), to, rate: Number(input.rate) || 0, note: 'Opening stock' })

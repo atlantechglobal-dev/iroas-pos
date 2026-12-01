@@ -522,7 +522,8 @@
   font-size: 16px;
 }
 
-.pa-modal .pa-link-btn {
+.pa-modal .pa-link-btn,
+.pos-admin-page .pa-link-btn {
   border: none;
   background: none;
   color: #5e9124;
@@ -650,6 +651,68 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
+}
+
+/* barcodes */
+.pa-modal .pa-barcode-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.pa-modal .pa-barcode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #ece8df;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.pa-modal .pa-barcode svg {
+  max-width: 220px;
+  height: auto;
+}
+
+.pa-modal .pa-print-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  padding-top: 12px;
+  border-top: 1px solid #ece8df;
+}
+
+.pa-modal .pa-print-row label {
+  margin-bottom: 0;
+  width: 140px;
+}
+
+.pa-modal .pa-camera {
+  width: 100%;
+  max-height: 260px;
+  border-radius: 14px;
+  background: #17171a;
+  object-fit: cover;
+  margin-bottom: 12px;
+}
+
+.pa-modal .pa-unknown {
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff4e8;
+  margin-bottom: 12px;
+}
+
+.pa-modal .pa-unknown strong {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.pos-admin-page .pa-barcode-cell {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12.5px;
 }
 
 /* payment methods */

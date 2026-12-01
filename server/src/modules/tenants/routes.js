@@ -63,7 +63,8 @@ import { placeOnce } from '../../integrations/ury/staffOrderGuard.js'
 import { getPosProfileOverlay, syncProfileToPos } from '../../integrations/ury/uryProfileSync.js'
 import { cancelUryInvoice, discountUryInvoice, getUryInvoiceBill, listUryCustomers, listUryOrders, payUryInvoice, printUryInvoice } from '../../integrations/ury/uryOrders.js'
 import { PosEditError } from '../../integrations/ury/posEditError.js'
-import { createUryStockItem, getUryInventory, moveUryStock } from '../../integrations/ury/uryInventory.js'
+import { createUryStockItem, getUryInventory, moveUryStock, receiveScannedStock } from '../../integrations/ury/uryInventory.js'
+import { assignUryBarcode, generateUryBarcode, lookupUryBarcode, removeUryBarcode } from '../../integrations/ury/uryBarcodes.js'
 import { createUryCombo, deleteUryCombo, listUryCombos, setUryComboAvailable, updateUryCombo } from '../../integrations/ury/uryCombos.js'
 import { getUryPaymentSetup, saveUryPaymentModes, setUryDiscountEnabled, setUryDiscountLimits } from '../../integrations/ury/uryPaymentSetup.js'
 import { ACCOUNT_TYPES, PaymentDetailsError, defaultKind, getPaymentDetails, rememberEnabledModes, savePaymentDetails } from '../../services/paymentDetails.js'
@@ -1397,6 +1398,22 @@ posRoute(
   (tenant, req) => createUryStockItem(tenant, req.body || {}),
   { status: 201 },
 )
+
+posRoute('post', '/pos-inventory/scan-receive', 'pos-inventory:scan', 'Could not receive the scanned stock. Nothing was changed.', (tenant, req) =>
+  receiveScannedStock(tenant, req.body || {}),
+)
+posRoute('get', '/pos-barcodes/lookup', 'pos-barcodes:lookup', 'Could not look up this barcode. Please try again.', (tenant, req) =>
+  lookupUryBarcode(tenant, req.query.code),
+)
+posRoute('post', '/pos-barcodes', 'pos-barcodes:assign', 'Could not save the barcode. Please try again.', async (tenant, req) => ({
+  barcodes: await assignUryBarcode(tenant, req.body?.item, req.body?.barcode),
+}))
+posRoute('post', '/pos-barcodes/generate', 'pos-barcodes:generate', 'Could not create a barcode. Please try again.', async (tenant, req) => ({
+  barcodes: await generateUryBarcode(tenant, req.body?.item),
+}))
+posRoute('post', '/pos-barcodes/remove', 'pos-barcodes:remove', 'Could not remove the barcode. Please try again.', async (tenant, req) => ({
+  barcodes: await removeUryBarcode(tenant, req.body?.item, req.body?.barcode),
+}))
 
 posRoute('get', '/pos-combos', 'pos-combos', 'Combos are temporarily unavailable. Please try again.', (tenant) => listUryCombos(tenant))
 posRoute('post', '/pos-combos', 'pos-combos:create', 'Could not save the combo. Please try again.', (tenant, req) => createUryCombo(tenant, req.body || {}), {
