@@ -81,7 +81,7 @@ function Discounts() {
             <div className="pa-card-head">
               <div>
                 <h2>Recent discounted bills</h2>
-                <p className="pa-sub">The last {data.discountedOrders.length || ''} paid bills with a discount.</p>
+                <p className="pa-sub">Paid bills that had a discount, newest first.</p>
               </div>
               {data.discountedOrders.length ? (
                 <span className="pa-pill is-warn">Given: {money(totalGiven, data.currency)}</span>

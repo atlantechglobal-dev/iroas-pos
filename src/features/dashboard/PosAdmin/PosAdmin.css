@@ -775,6 +775,17 @@
     font-size: 24px;
   }
 
+  .pos-admin-page .pa-toolbar {
+    flex-direction: column;
+  }
+
+  .pos-admin-page .pa-toolbar input,
+  .pos-admin-page .pa-toolbar select,
+  .pos-admin-page .pa-add-row input {
+    flex: 0 0 40px;
+    width: 100%;
+  }
+
   .pos-admin-page .pa-form-grid,
   .pa-modal .pa-grid-2 {
     grid-template-columns: 1fr;
