@@ -114,7 +114,7 @@ export const NAV_GROUPS = [
   {
     label: 'System',
     items: [
-      { key: 'pos', label: 'POS Integration', icon: '/images/pos.svg', route: ROUTES.POS_INTEGRATION },
+      { key: 'integrations', label: 'Integrations', icon: '/images/pos.svg', route: ROUTES.INTEGRATIONS },
       {
         key: 'notifications',
         label: 'Notifications',

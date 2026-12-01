@@ -72,7 +72,7 @@ const RolePermissions = lazy(() => import('@/features/dashboard/RolePermissions/
 const Payments = lazy(() => import('@/features/dashboard/Payments/Payments'))
 const Marketing = lazy(() => import('@/features/dashboard/Marketing/Marketing'))
 const Reviews = lazy(() => import('@/features/dashboard/Reviews/Reviews'))
-const PosIntegration = lazy(() => import('@/features/dashboard/PosIntegration/PosIntegration'))
+const Integrations = lazy(() => import('@/features/dashboard/Integrations/Integrations'))
 const Notifications = lazy(() => import('@/features/dashboard/Notifications/Notifications'))
 const Settings = lazy(() => import('@/features/dashboard/Settings/Settings'))
 const EmailSettings = lazy(() => import('@/features/dashboard/Settings/EmailSettings'))
@@ -222,7 +222,8 @@ export function AppRoutes() {
         <Route path={ROUTES.PAYMENTS} element={withProtection(Payments, LIVE_ONLY)} />
         <Route path={ROUTES.MARKETING} element={withProtection(Marketing, LIVE_ONLY)} />
         <Route path={ROUTES.REVIEWS} element={withProtection(Reviews, LIVE_ONLY)} />
-        <Route path={ROUTES.POS_INTEGRATION} element={withProtection(PosIntegration, LIVE_ONLY)} />
+        <Route path={ROUTES.INTEGRATIONS} element={withProtection(Integrations, LIVE_ONLY)} />
+        <Route path={ROUTES.POS_INTEGRATION} element={<Navigate to={ROUTES.INTEGRATIONS} replace />} />
         <Route path={ROUTES.NOTIFICATIONS} element={withProtection(Notifications, LIVE_ONLY)} />
         <Route path={ROUTES.SETTINGS} element={withProtection(Settings, LIVE_ONLY)} />
         <Route

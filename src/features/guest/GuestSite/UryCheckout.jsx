@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '@/shared/api'
-import { QrCodePreview } from '@/shared/ui/QrCodePreview'
 import { guestSitePath } from '@/shared/utils/guestLinks'
 import { loadGuestAccount, saveGuestAccount } from '@/shared/utils/guestAccount'
 import UryTablePicker from './UryTablePicker.jsx'
@@ -46,27 +45,6 @@ function newSubmissionId() {
 
 function itemsKey(items) {
   return items.map((i) => `${i.code}x${i.qty}`).join(',')
-}
-
-function paymentQrValue({ upiId, payeeName, amount, currency, invoice, restaurantName }) {
-  const total = Number(amount)
-  const amountText = Number.isFinite(total) ? total.toFixed(2) : '0.00'
-  const name = payeeName || restaurantName || 'Restaurant'
-  const ref = invoice || ''
-  if (upiId && (!currency || currency === 'INR')) {
-    const params = new URLSearchParams({
-      pa: upiId,
-      pn: name,
-      am: amountText,
-      cu: 'INR',
-      tn: ref ? `Order ${ref}` : 'Restaurant bill',
-    })
-    return `upi://pay?${params.toString()}`
-  }
-  const lines = [`Pay ${currency ? `${currency} ` : ''}${amountText}`, name]
-  if (upiId) lines.push(`UPI ${upiId}`)
-  if (ref) lines.push(`Ref ${ref}`)
-  return lines.join('\n')
 }
 
 function escapeHtml(value) {
@@ -432,14 +410,8 @@ export default function UryCheckout({
     const dineIn = channel === 'Dine In' || Boolean(order.table || live?.table)
     const payAtCounter = live?.canPayAtCounter !== false
     const amountDue = live?.total ?? order.total
-    const payQr = paymentQrValue({
-      upiId: payments.upiId || '',
-      payeeName: payments.upiDisplayName || restaurantName,
-      amount: amountDue,
-      currency,
-      invoice: order.invoice || order.pickupCode || '',
-      restaurantName,
-    })
+    const payOptions = Array.isArray(payments.options) ? payments.options : []
+    const payRef = order.invoice || order.pickupCode || ''
     return (
       <section className="gs-checkout-page" aria-live="polite">
         <h1>Order placed</h1>
@@ -518,30 +490,62 @@ export default function UryCheckout({
                       <strong>{money(live?.total ?? order.total)}</strong> (cash or card).
                     </span>
                   </li>
-                  <li className="gs-pay-qr">
-                    <strong>Pay with QR</strong>
-                    <span className="gs-muted">
-                      {' '}
-                      — scan and pay <strong>{money(amountDue)}</strong>
-                      {order.invoice ? (
-                        <>
+                  {payOptions.map((option) =>
+                    option.kind === 'eft' ? (
+                      <li key={option.mode} className="gs-pay-qr">
+                        <strong>Pay by EFT</strong>
+                        <span className="gs-muted">
                           {' '}
-                          for <strong>{order.invoice}</strong>
-                        </>
-                      ) : null}
-                      .
-                    </span>
-                    <div className="gs-upi-qr">
-                      <QrCodePreview value={payQr} size={180} alt="Payment QR" />
-                    </div>
-                    {payments.upiId ? (
-                      <p className="gs-upi-id">
-                        UPI ID: <code>{payments.upiId}</code>
-                      </p>
+                          — transfer <strong>{money(amountDue)}</strong> to:
+                        </span>
+                        <dl className="gs-eft">
+                          <dt>Bank</dt>
+                          <dd>{option.bankName}</dd>
+                          <dt>Account holder</dt>
+                          <dd>{option.accountHolder}</dd>
+                          <dt>Account number</dt>
+                          <dd>
+                            <code>{option.accountNumber}</code>
+                          </dd>
+                          <dt>Branch code</dt>
+                          <dd>
+                            <code>{option.branchCode}</code>
+                          </dd>
+                          <dt>Account type</dt>
+                          <dd>{option.accountType}</dd>
+                          <dt>Reference</dt>
+                          <dd>
+                            <code>{payRef || option.referenceHint}</code>
+                          </dd>
+                        </dl>
+                      </li>
                     ) : (
-                      <p className="gs-muted">Show this code at the table. It carries the amount and order reference.</p>
-                    )}
-                  </li>
+                      <li key={option.mode} className="gs-pay-qr">
+                        <strong>Pay with {option.walletName}</strong>
+                        <span className="gs-muted">
+                          {' '}
+                          — scan and pay <strong>{money(amountDue)}</strong>
+                          {payRef ? (
+                            <>
+                              {' '}
+                              with reference <strong>{payRef}</strong>
+                            </>
+                          ) : null}
+                          .
+                        </span>
+                        {option.qrImage ? (
+                          <div className="gs-upi-qr">
+                            <img src={option.qrImage} alt={`${option.walletName} QR code`} width={180} height={180} style={{ objectFit: 'contain' }} />
+                          </div>
+                        ) : null}
+                        {option.paymentLink ? (
+                          <a className="gs-text-cta" href={option.paymentLink} target="_blank" rel="noopener noreferrer">
+                            Open {option.walletName}
+                          </a>
+                        ) : null}
+                      </li>
+                    ),
+                  )}
                   <li>
                     <strong>After you pay</strong>
                     <span className="gs-muted"> — tap Refresh status, or </span>

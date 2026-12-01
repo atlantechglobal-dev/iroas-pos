@@ -33,7 +33,7 @@ const loaders = {
   'one-link': () => import('@/features/dashboard/OneLink/OneLink'),
   'directory-listings': () => import('@/features/dashboard/DirectoryListings/DirectoryListings'),
   'mobile-app': () => import('@/features/dashboard/MobileApplication/MobileApplication'),
-  pos: () => import('@/features/dashboard/PosIntegration/PosIntegration'),
+  integrations: () => import('@/features/dashboard/Integrations/Integrations'),
   notifications: () => import('@/features/dashboard/Notifications/Notifications'),
   settings: () => import('@/features/dashboard/Settings/Settings'),
   platformAdmin: () => import('@/features/platform-admin/PlatformAdmin/PlatformAdmin'),
@@ -75,7 +75,7 @@ export const OWNER_NAV_PREFETCH = [
   'one-link',
   'directory-listings',
   'mobile-app',
-  'pos',
+  'integrations',
   'notifications',
   'settings',
 ]

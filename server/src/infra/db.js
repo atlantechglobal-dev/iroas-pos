@@ -711,6 +711,41 @@ db.exec(`
   if (!cols.some((c) => c.name === 'ury_customer')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN ury_customer TEXT')
 }
 
+// Owner-managed integrations (payment gateways, delivery partners, directories, own email/WhatsApp).
+// Secrets are sealed with secretBox; webhook_token identifies inbound partner calls.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tenant_connections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    label TEXT,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    secret_enc TEXT,
+    status TEXT NOT NULL DEFAULT 'saved',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    webhook_token TEXT UNIQUE,
+    last_event_at TEXT,
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (restaurant_id, kind, provider)
+  );
+
+  CREATE TABLE IF NOT EXISTS delivery_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    connection_id INTEGER NOT NULL REFERENCES tenant_connections(id) ON DELETE CASCADE,
+    external_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    invoice TEXT,
+    payload_json TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (connection_id, external_id)
+  );
+`)
+
 // Staff-advanced kitchen lane for URY invoices (payment lane stays on POS Invoice.status).
 db.exec(`
   CREATE TABLE IF NOT EXISTS ury_order_kitchen (

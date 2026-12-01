@@ -622,6 +622,36 @@
   margin-left: auto;
 }
 
+.pos-admin-page .pa-webhook {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.pos-admin-page .pa-webhook small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.pos-admin-page .pa-webhook div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.pos-admin-page .pa-webhook code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
 /* payment methods */
 .pos-admin-page .pa-mode-list {
   display: flex;

@@ -4198,3 +4198,20 @@
   display: block;
   margin-top: 8px;
 }
+
+.gs-pay-qr .gs-eft {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 14px;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+
+.gs-pay-qr .gs-eft dt {
+  opacity: 0.65;
+}
+
+.gs-pay-qr .gs-eft dd {
+  margin: 0;
+  font-weight: 600;
+}

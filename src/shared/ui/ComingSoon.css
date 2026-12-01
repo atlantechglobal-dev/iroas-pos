@@ -1,0 +1,136 @@
+.coming-soon-page {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #17171a;
+}
+
+.coming-soon-page .cs-head {
+  margin-bottom: 20px;
+}
+
+.coming-soon-page .cs-eyebrow {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5e9124;
+}
+
+.coming-soon-page .cs-head h1 {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.coming-soon-page .cs-desc {
+  margin: 0;
+  color: #6f6d68;
+  font-size: 14px;
+  line-height: 1.5;
+  max-width: 680px;
+}
+
+.coming-soon-page .cs-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 36px 32px;
+  margin-bottom: 18px;
+  background: linear-gradient(135deg, #17171a 0%, #2a3a17 60%, #5e9124 130%);
+  color: #fff;
+}
+
+.coming-soon-page .cs-banner::after {
+  content: "";
+  position: absolute;
+  right: -60px;
+  top: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(139, 197, 63, 0.45), transparent 70%);
+}
+
+.coming-soon-page .cs-badge {
+  display: inline-block;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #8bc53f;
+  color: #1d2b0c;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.coming-soon-page .cs-banner h2 {
+  position: relative;
+  margin: 16px 0 10px;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.coming-soon-page .cs-banner p {
+  position: relative;
+  margin: 0;
+  max-width: 720px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.coming-soon-page .cs-features {
+  background: #fff;
+  border: 1px solid #ece8df;
+  border-radius: 18px;
+  padding: 22px;
+}
+
+.coming-soon-page .cs-features h3 {
+  margin: 0 0 14px;
+  font-size: 16px;
+}
+
+.coming-soon-page .cs-features ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.coming-soon-page .cs-features li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f7f6f2;
+}
+
+.coming-soon-page .cs-features li strong {
+  font-size: 14px;
+}
+
+.coming-soon-page .cs-features li span {
+  font-size: 13px;
+  color: #6f6d68;
+  line-height: 1.5;
+}
+
+.coming-soon-page .cs-footnote {
+  margin: 14px 0 0;
+  color: #6f6d68;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .coming-soon-page .cs-banner {
+    padding: 26px 20px;
+  }
+
+  .coming-soon-page .cs-banner h2 {
+    font-size: 22px;
+  }
+}

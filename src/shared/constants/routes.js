@@ -43,6 +43,7 @@ export const ROUTES = {
   MARKETING: '/marketing',
   REVIEWS: '/reviews',
   POS_INTEGRATION: '/pos-integration',
+  INTEGRATIONS: '/integrations',
   NOTIFICATIONS: '/notifications',
   SETTINGS: '/settings',
   SETTINGS_EMAIL: '/settings/email',

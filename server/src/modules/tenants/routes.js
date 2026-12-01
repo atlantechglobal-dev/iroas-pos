@@ -53,7 +53,7 @@ import {
   syncPendingOnboardingPayment,
 } from '../../services/onboardingPayment.js'
 import { UryError } from '../../integrations/ury/uryClient.js'
-import { IntegrationError, invalidateUryTenant, resolveUryTenant } from '../../integrations/ury/uryTenant.js'
+import { IntegrationError, getUryIntegration, invalidateUryTenant, resolveUryTenant } from '../../integrations/ury/uryTenant.js'
 import { TableEditError, createUryTable, getUryTableOptions, listUryTables } from '../../integrations/ury/uryTables.js'
 import { MenuEditError, addUryItemStock, createUryCourse, createUryMenuDoc, createUryMenuItem, deleteUryMenuItem, getUryMenu, getUryMenuOptions, setActiveUryMenu, updateUryMenuItem } from '../../integrations/ury/uryMenu.js'
 import { listUryTableQrCodes } from '../../integrations/ury/uryTableQr.js'
@@ -65,8 +65,12 @@ import { cancelUryInvoice, discountUryInvoice, getUryInvoiceBill, listUryCustome
 import { PosEditError } from '../../integrations/ury/posEditError.js'
 import { createUryStockItem, getUryInventory, moveUryStock } from '../../integrations/ury/uryInventory.js'
 import { createUryCombo, deleteUryCombo, listUryCombos, setUryComboAvailable, updateUryCombo } from '../../integrations/ury/uryCombos.js'
-import { getUryPaymentSetup, saveUryPaymentModes, setUryDiscountEnabled } from '../../integrations/ury/uryPaymentSetup.js'
+import { getUryPaymentSetup, saveUryPaymentModes, setUryDiscountEnabled, setUryDiscountLimits } from '../../integrations/ury/uryPaymentSetup.js'
+import { ACCOUNT_TYPES, PaymentDetailsError, defaultKind, getPaymentDetails, rememberEnabledModes, savePaymentDetails } from '../../services/paymentDetails.js'
 import { getUryBranch, updateUryBranch } from '../../integrations/ury/uryBranch.js'
+import { ConnectionError, deleteConnection, getConnection, listConnections, saveConnection } from '../../services/connections.js'
+import { DeliveryOrderError, ingestDeliveryOrder, recentDeliveryOrders, sampleDeliveryPayload } from '../../services/deliveryOrders.js'
+import { GuestOrderError } from '../../integrations/ury/urySelfOrdering.js'
 import { attachKitchenProgress, setKitchenStep } from '../../integrations/ury/uryKitchenFlow.js'
 import { StaffEditError, createUryStaffUser, deleteUryStaffUser, getUryStaffUser, listUryStaff, updateUryStaffUser } from '../../integrations/ury/uryStaff.js'
 import {
@@ -1408,15 +1412,85 @@ posRoute('delete', '/pos-combos/:code', 'pos-combos:delete', 'Could not remove t
   deleteUryCombo(tenant, req.params.code),
 )
 
-posRoute('get', '/pos-payment-setup', 'pos-payment-setup', 'Payment settings are temporarily unavailable. Please try again.', (tenant) =>
-  getUryPaymentSetup(tenant),
+function withPaymentDetails(tenant, setup) {
+  const details = getPaymentDetails(tenant.restaurantId)
+  const gateways = listConnections(tenant.restaurantId)
+    .groups.find((g) => g.kind === 'payment_gateway')
+    .providers.filter((p) => p.connection)
+    .map((p) => ({ id: p.id, name: p.name }))
+  return {
+    ...setup,
+    gateways,
+    accountTypes: ACCOUNT_TYPES,
+    modes: setup.modes.map((mode) => ({ ...mode, details: details[mode.name] || { kind: defaultKind(mode.name, mode.type) } })),
+  }
+}
+
+posRoute('get', '/pos-payment-setup', 'pos-payment-setup', 'Payment settings are temporarily unavailable. Please try again.', async (tenant) =>
+  withPaymentDetails(tenant, await getUryPaymentSetup(tenant)),
 )
-posRoute('put', '/pos-payment-setup/modes', 'pos-payment-setup:modes', 'Could not save payment methods. Please try again.', (tenant, req) =>
-  saveUryPaymentModes(tenant, req.body || {}),
+posRoute('put', '/pos-payment-setup/modes', 'pos-payment-setup:modes', 'Could not save payment methods. Please try again.', async (tenant, req) => {
+  const setup = await saveUryPaymentModes(tenant, req.body || {})
+  rememberEnabledModes(tenant.restaurantId, setup.modes.filter((m) => m.enabled).map((m) => m.name))
+  return withPaymentDetails(tenant, setup)
+})
+posRoute('put', '/pos-payment-setup/details', 'pos-payment-setup:details', 'Could not save the payment details. Please try again.', async (tenant, req) => {
+  try {
+    savePaymentDetails(tenant.restaurantId, req.body?.mode, req.body?.details || {})
+  } catch (err) {
+    if (err instanceof PaymentDetailsError) throw new PosEditError(err.code, err.message, { status: err.status })
+    throw err
+  }
+  return withPaymentDetails(tenant, await getUryPaymentSetup(tenant))
+})
+posRoute('put', '/pos-payment-setup/discount-limits', 'pos-payment-setup:limits', 'Could not save discount rules. Please try again.', async (tenant, req) =>
+  withPaymentDetails(tenant, await setUryDiscountLimits(tenant, req.body || {})),
 )
-posRoute('put', '/pos-payment-setup/discount', 'pos-payment-setup:discount', 'Could not change discounts. Please try again.', (tenant, req) =>
-  setUryDiscountEnabled(tenant, req.body?.enabled),
+posRoute('put', '/pos-payment-setup/discount', 'pos-payment-setup:discount', 'Could not change discounts. Please try again.', async (tenant, req) =>
+  withPaymentDetails(tenant, await setUryDiscountEnabled(tenant, req.body?.enabled)),
 )
+
+function connectionRoute(method, path, handler) {
+  router[method](path, async (req, res) => {
+    const restaurant = getPosRestaurant(req, res)
+    if (!restaurant) return
+    try {
+      res.json({ success: true, data: await handler(restaurant, req) })
+    } catch (err) {
+      if (err instanceof ConnectionError || err instanceof DeliveryOrderError || err instanceof GuestOrderError) {
+        return res.status(err.status || 400).json({ success: false, code: err.code, error: err.message })
+      }
+      sendPosError(res, err, { label: `connections:${method}`, restaurantId: restaurant.id, unavailableMessage: 'Could not reach the POS. Please try again.' })
+    }
+  })
+}
+
+function integrationsView(restaurant) {
+  const mapping = getUryIntegration(restaurant.id)
+  return {
+    ...listConnections(restaurant.id),
+    pos: mapping
+      ? { provider: 'URY POS', status: mapping.status, verified: Boolean(mapping.verified_at), verifiedAt: mapping.verified_at, branch: mapping.ury_branch, restaurant: mapping.external_restaurant }
+      : null,
+    deliveryOrders: recentDeliveryOrders(restaurant.id),
+  }
+}
+
+connectionRoute('get', '/connections', (restaurant) => integrationsView(restaurant))
+connectionRoute('put', '/connections/:kind/:provider', (restaurant, req) => {
+  saveConnection(restaurant.id, req.params.kind, req.params.provider, req.body || {})
+  return integrationsView(restaurant)
+})
+connectionRoute('delete', '/connections/:kind/:provider', (restaurant, req) => {
+  deleteConnection(restaurant.id, req.params.kind, req.params.provider)
+  return integrationsView(restaurant)
+})
+connectionRoute('post', '/connections/delivery/:provider/test', async (restaurant, req) => {
+  const connection = getConnection(restaurant.id, 'delivery', req.params.provider)
+  if (!connection) throw new ConnectionError('not_found', 'Save this delivery partner first.', 404)
+  const result = await ingestDeliveryOrder(connection, await sampleDeliveryPayload(restaurant.id))
+  return { result, view: integrationsView(restaurant) }
+})
 
 posRoute('get', '/pos-branch', 'pos-branch', 'Branch details are temporarily unavailable. Please try again.', (tenant) => getUryBranch(tenant))
 posRoute('put', '/pos-branch', 'pos-branch:update', 'Could not save branch details. Please try again.', (tenant, req) =>

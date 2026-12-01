@@ -38,11 +38,41 @@ async function discountedOrders(tenant) {
   }
 }
 
+export const DISCOUNT_ROLES = ['URY Cashier', 'URY Captain', 'URY Manager']
+
+async function discountLimits(tenant) {
+  try {
+    const body = await tenant.client.get('iroas_ury_ext.api.discounts.get_discount_limits', { pos_profile: tenant.posProfile })
+    const limits = body?.message || {}
+    return Object.fromEntries(DISCOUNT_ROLES.map((role) => [role, Number(limits[role] ?? 100)]))
+  } catch (err) {
+    if (err instanceof UryError && (err.status === 404 || err.code === 'forbidden' || err.code === 'not_found')) return null
+    throw err
+  }
+}
+
+/** input: { 'URY Cashier': 10, 'URY Captain': 5, 'URY Manager': 25 } */
+export async function setUryDiscountLimits(tenant, input = {}) {
+  const limits = {}
+  for (const role of DISCOUNT_ROLES) {
+    const value = Number(input?.[role])
+    if (!Number.isFinite(value) || value < 0 || value > 100) throw new PosEditError('invalid_limit', 'Each limit must be between 0 and 100%.')
+    limits[role] = Math.round(value * 100) / 100
+  }
+  try {
+    await tenant.client.post('iroas_ury_ext.api.discounts.set_discount_limits', { pos_profile: tenant.posProfile, limits: JSON.stringify(limits) })
+  } catch (err) {
+    rethrowPosEdit(err, 'Your POS login cannot change discount rules.')
+  }
+  return getUryPaymentSetup(tenant)
+}
+
 export async function getUryPaymentSetup(tenant) {
-  const [profile, modes, discounts] = await Promise.all([
+  const [profile, modes, discounts, limits] = await Promise.all([
     loadProfile(tenant),
     tenant.client.getList('Mode of Payment', { fields: ['name', 'type', 'enabled'], limit: 200 }),
     discountedOrders(tenant),
+    discountLimits(tenant),
   ])
   const active = (profile.payments || []).filter((row) => row.mode_of_payment)
   const activeNames = new Set(active.map((row) => row.mode_of_payment))
@@ -60,6 +90,7 @@ export async function getUryPaymentSetup(tenant) {
     company: profile.company,
     currency: profile.currency || '',
     discountEnabled: profile.custom_enable_discount === 1,
+    discountLimits: limits,
     modes: listed,
     suggested: SUGGESTED_MODES.filter((name) => !listed.some((mode) => mode.name === name)),
     discountedOrders: discounts,

@@ -874,27 +874,14 @@ function RestaurantProfile() {
                   </div>
 
                   <div className="field" style={{ marginBottom: '16px' }}>
-                    <label>UPI ID (GUEST CHECKOUT)</label>
-                    <input
-                      type="text"
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="restaurant@okhdfc"
-                    />
+                    <label>GUEST PAYMENTS</label>
                     <small className="hint">
-                      Shown on the guest site for manual UPI payments. No payment gateway — staff
-                      marks Paid in Orders.
+                      EFT bank details and SnapScan / Zapper QR codes shown to guests are set in{' '}
+                      <a href="/payment-methods" style={{ color: '#5e9124', fontWeight: 700 }}>
+                        Payment Methods
+                      </a>
+                      .
                     </small>
-                  </div>
-
-                  <div className="field" style={{ marginBottom: '16px' }}>
-                    <label>UPI DISPLAY NAME</label>
-                    <input
-                      type="text"
-                      value={upiDisplayName}
-                      onChange={(e) => setUpiDisplayName(e.target.value)}
-                      placeholder={name || 'Restaurant'}
-                    />
                   </div>
 
                   <div className="toggle-row">

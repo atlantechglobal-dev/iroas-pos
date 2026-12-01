@@ -73,6 +73,17 @@ export const restaurantApi = {
   savePosPaymentModes: (payload) => apiRequest('/restaurant/pos-payment-setup/modes', { method: 'PUT', body: payload }),
   setPosDiscountEnabled: (enabled) =>
     apiRequest('/restaurant/pos-payment-setup/discount', { method: 'PUT', body: { enabled } }),
+  savePosPaymentDetails: (mode, details) =>
+    apiRequest('/restaurant/pos-payment-setup/details', { method: 'PUT', body: { mode, details } }),
+  savePosDiscountLimits: (limits) =>
+    apiRequest('/restaurant/pos-payment-setup/discount-limits', { method: 'PUT', body: limits }),
+  getConnections: () => apiRequest('/restaurant/connections'),
+  saveConnection: (kind, provider, payload) =>
+    apiRequest(`/restaurant/connections/${encodeURIComponent(kind)}/${encodeURIComponent(provider)}`, { method: 'PUT', body: payload }),
+  deleteConnection: (kind, provider) =>
+    apiRequest(`/restaurant/connections/${encodeURIComponent(kind)}/${encodeURIComponent(provider)}`, { method: 'DELETE' }),
+  sendDeliveryTestOrder: (provider) =>
+    apiRequest(`/restaurant/connections/delivery/${encodeURIComponent(provider)}/test`, { method: 'POST', body: {} }),
   getPosBranch: () => apiRequest('/restaurant/pos-branch'),
   updatePosBranch: (payload) => apiRequest('/restaurant/pos-branch', { method: 'PUT', body: payload }),
   cancelPosOrder: (invoiceId, reason) =>

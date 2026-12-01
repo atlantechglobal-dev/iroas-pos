@@ -42,6 +42,7 @@ import { findGuestAccountCustomer, getUryOrderByInvoiceAndPhone, listUryOrdersBy
 import { attachKitchenProgress } from '../../integrations/ury/uryKitchenFlow.js'
 import { findOrCreateUryCustomer, OrderingError, placeUryOrder } from '../../integrations/ury/uryOrdering.js'
 import { groupDineTables, listUryTables } from '../../integrations/ury/uryTables.js'
+import { guestPaymentOptions } from '../../services/paymentDetails.js'
 
 const router = Router()
 
@@ -356,9 +357,7 @@ async function sendPublicSite(req, res) {
     reviews,
     menu,
     payments: {
-      upiId: settings.upiId || '',
-      upiDisplayName: settings.upiDisplayName || restaurant.name || '',
-      methods: ['upi', 'cash'],
+      options: guestPaymentOptions(settings),
       pauseOrders: Boolean(settings.pauseOrders),
     },
     oneLink: {

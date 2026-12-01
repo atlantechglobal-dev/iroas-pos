@@ -16,6 +16,7 @@ import publicRoutes from './modules/public/routes.js'
 import identityRoutes from './modules/identity/routes.js'
 import productRoutes from './modules/identity/productRoutes.js'
 import notificationRoutes from './modules/notifications/routes.js'
+import webhookRoutes from './modules/webhooks/routes.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -43,6 +44,7 @@ export function createApp() {
   app.use('/api/auth/forgot-password', authLimiter)
   app.use('/api/auth/google', authLimiter)
 
+  app.use('/api/webhooks', rateLimit({ windowMs: 60 * 1000, max: 120, message: 'Too many webhook calls.' }), webhookRoutes)
   app.use('/api/auth', authRoutes)
   app.use('/api/restaurant', tenantRoutes)
   app.use('/api/admin', adminRoutes)
