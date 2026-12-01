@@ -12,6 +12,7 @@ server/data/*.db-journal
 server/data/*.db-wal
 server/data/*.db-shm
 server/data/ury-captures/
+server/data/backups/
 # Editor / local artefacts
 .cursor/
 *.zip
