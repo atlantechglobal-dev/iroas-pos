@@ -215,14 +215,18 @@ function PosItemRow({ item, currency, courses, onSaved }) {
         </button>
       )}
       {!stocking && !editing ? (
-        <>
-          <button type="button" className="btn btn-outline btn-sm pos-stock-btn" disabled={busy} onClick={() => setStocking(true)}>
-            + Stock
-          </button>
+        <div className="pos-item-actions">
+          {item.isCombo ? (
+            <span className="pos-combo-note" title="A combo sells from the stock of its items">From items</span>
+          ) : (
+            <button type="button" className="btn btn-outline btn-sm pos-stock-btn" disabled={busy} onClick={() => setStocking(true)}>
+              + Stock
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm pos-remove-btn pos-delete-btn" disabled={busy} onClick={removeItem}>
             Delete
           </button>
-        </>
+        </div>
       ) : null}
     </div>
   )
@@ -437,8 +441,11 @@ function PosMenuView({ posMenu }) {
       ) : (
         <div className="card pos-item-list">
           <div className="pos-item-head">
-            <span>Item Name</span>
+            <span>Item</span>
             <span>Course</span>
+            <span>Availability</span>
+            <span className="pos-head-price">Price</span>
+            <span />
           </div>
           {visibleItems.length === 0 ? (
             <p className="empty-note">No items match this view.</p>

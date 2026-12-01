@@ -1,7 +1,7 @@
 /* Dashboard Branding studio — matches identity / palette / QR preview layout */
 .dashboard-shell.branding-studio-page {
-  --brand-orange: #f97316;
-  --brand-orange-soft: #fff7ed;
+  --brand-orange: #5e9124;
+  --brand-orange-soft: #eaf5db;
   --brand-line: #ece8df;
   --brand-ink: #17171a;
   --brand-muted: #8b8b8f;
@@ -15,12 +15,23 @@
 
 .branding-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 300px);
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
   width: 100%;
-  min-height: calc(100vh - 140px);
 }
+
+.branding-studio .preview-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.branding-studio .preview-pair .branding-preview {
+  display: flex;
+  flex-direction: column;
+}
+
 
 .branding-head {
   display: flex;
@@ -89,8 +100,8 @@
   padding: 0 18px;
   border-radius: 999px;
   border: none;
-  background: var(--brand-orange);
-  color: #fff;
+  background: #8bc53f;
+  color: #1d2b0c;
   font-weight: 700;
   font-size: 13.5px;
 }
@@ -306,9 +317,9 @@
 }
 
 .preset-chip.active {
-  border-color: var(--brand-orange);
-  background: #fff7ed;
-  color: #9a3412;
+  border-color: #8bc53f;
+  background: #eaf5db;
+  color: #2f5310;
 }
 
 .preset-dots {
@@ -539,8 +550,7 @@
 }
 
 .branding-preview {
-  position: sticky;
-  top: 16px;
+  min-width: 0;
 }
 
 .preview-head h2 {
@@ -608,12 +618,11 @@
 }
 
 @media (max-width: 1100px) {
-  .branding-studio {
+  .branding-studio .preview-pair {
     grid-template-columns: 1fr;
   }
 
   .branding-preview {
-    position: static;
     max-width: 360px;
   }
 

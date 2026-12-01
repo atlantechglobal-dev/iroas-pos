@@ -225,8 +225,9 @@
     gap: 4px;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: 22px;
     padding: 5px 6px;
+    flex-wrap: wrap;
     overflow-x: auto;
     scrollbar-width: none;
     box-shadow: 0 1px 3px rgba(16, 24, 40, 0.03);
@@ -309,7 +310,8 @@
   }
 
   .panel-sub.publish-cue {
-    margin-top: -12px;
+    margin-top: 0;
+    line-height: 1.5;
   }
 
   .panel-sub.publish-cue a {

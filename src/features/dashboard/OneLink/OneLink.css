@@ -1097,3 +1097,12 @@
     padding: 12px;
   }
 }
+
+.one-link-page .enquiries-card {
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+.one-link-page .appearance-card h2 {
+  margin-bottom: 16px;
+}

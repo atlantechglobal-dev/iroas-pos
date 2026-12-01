@@ -578,15 +578,30 @@ async function loadMenu(tenant) {
     const info = itemInfo.get(row.item) || {}
     if (!info.image) itemInfo.set(row.item, { ...info, image: row.item_image })
   }
-  const stockByCode = await readPosWarehouseStock(client, tenant.posProfile, rows)
+  const [stockByCode, comboCodes] = await Promise.all([readPosWarehouseStock(client, tenant.posProfile, rows), readComboCodes(client, codes)])
   return {
     menu: { name: menu.name },
     reason: null,
     currency,
-    categories: mapUryMenuToIroasMenu({ ...menu, items: rows }, itemInfo, stockByCode, null),
+    categories: mapUryMenuToIroasMenu({ ...menu, items: rows }, itemInfo, stockByCode, null).map((category) => ({
+      ...category,
+      items: (category.items || []).map((item) => (comboCodes.has(item.code) ? { ...item, isCombo: true } : item)),
+    })),
     meta,
     catalog,
     codes: [...new Set([...codes, ...catalogCodes])],
+  }
+}
+
+/** Item codes that are combos (Product Bundles): they take stock from their components. */
+async function readComboCodes(client, codes) {
+  if (!codes.length) return new Set()
+  try {
+    const rows = await client.getList('Product Bundle', { fields: ['new_item_code'], filters: [['new_item_code', 'in', codes], ['disabled', '=', 0]], limit: codes.length })
+    return new Set(rows.map((r) => r.new_item_code))
+  } catch (err) {
+    if (err instanceof UryError && (err.code === 'forbidden' || err.code === 'not_found')) return new Set()
+    throw err
   }
 }
 

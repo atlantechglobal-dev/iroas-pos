@@ -313,7 +313,7 @@ function DigitalBusinessCard() {
               <div className="qr-box">
                 <QrCodePreview
                   value={previewUrl}
-                  size={100}
+                  size={170}
                   alt={`QR code for ${cardLink}`}
                   emptyMessage="QR unavailable"
                 />

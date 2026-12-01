@@ -37,24 +37,75 @@ function BranchPicker() {
   }, [branches, selected])
 
   if (!branches || branches.length < 2) return null
+  return <BranchMenu branches={branches} selected={selected} />
+}
+
+function BranchMenu({ branches, selected }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const current = branches.find((b) => b.key === selected) || branches[0]
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onDown = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false)
+    }
+    const onKey = (event) => {
+      if (event.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const choose = (key) => {
+    setOpen(false)
+    if (key === selected) return
+    setSelectedBranch(key)
+    window.location.reload()
+  }
+
   return (
-    <label className="branch-picker">
-      <span>Branch</span>
-      <select
-        value={selected}
-        onChange={(event) => {
-          setSelectedBranch(event.target.value)
-          window.location.reload()
-        }}
+    <div className="branch-picker" ref={rootRef}>
+      <span className="branch-picker-label" id="branch-picker-label">
+        Branch
+      </span>
+      <button
+        type="button"
+        className={`branch-picker-btn${open ? ' is-open' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-labelledby="branch-picker-label"
+        onClick={() => setOpen((v) => !v)}
       >
-        {branches.map((b) => (
-          <option key={b.key} value={b.key}>
-            {b.label}
-            {b.primary ? ' (main)' : ''}
-          </option>
-        ))}
-      </select>
-    </label>
+        <span className="branch-picker-dot" aria-hidden="true" />
+        <span className="branch-picker-name">{current.label}</span>
+        {current.primary ? <span className="branch-picker-tag">Main</span> : null}
+        <svg className="branch-picker-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M7 10l5 5 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      {open ? (
+        <ul className="branch-picker-list" role="listbox" aria-labelledby="branch-picker-label">
+          {branches.map((b) => (
+            <li key={b.key} role="option" aria-selected={b.key === current.key}>
+              <button type="button" className={b.key === current.key ? 'is-current' : ''} onClick={() => choose(b.key)}>
+                <span className="branch-picker-name">{b.label}</span>
+                {b.primary ? <span className="branch-picker-tag">Main</span> : null}
+                {b.key === current.key ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
   )
 }
 

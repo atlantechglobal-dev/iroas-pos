@@ -581,6 +581,7 @@ function BrandStudio() {
               <h2>Website preview</h2>
               <p>Logo, cover, palette and fonts as guests will see them.</p>
             </div>
+            <div className="preview-pair">
             <div
               className="site-mock"
               style={{
@@ -635,52 +636,53 @@ function BrandStudio() {
                 </div>
               </div>
             </div>
+              <aside className="branding-preview" aria-label="QR menu preview">
+                <div className="preview-head">
+                  <h2>QR menu preview</h2>
+                  <p>Branded for table tents & takeaway.</p>
+                </div>
+
+                <div
+                  className="qr-preview-card"
+                  style={{
+                    background: palette.surface,
+                    fontFamily: displayStack,
+                  }}
+                >
+                  {logoDataUrl ? (
+                    <img className="qr-logo" src={logoDataUrl} alt="" />
+                  ) : null}
+                  <div className="qr-frame">
+                    <QrCodePreview
+                      value={sitePreviewUrl}
+                      size={180}
+                      alt="Menu QR code"
+                      emptyMessage="Set restaurant name to generate QR"
+                    />
+                  </div>
+                  <strong style={{ color: palette.ink, fontFamily: displayStack }}>{restaurantName}</strong>
+                  <span style={{ fontFamily: bodyStack }}>Scan to view the menu</span>
+                  <button
+                    type="button"
+                    className="download-pdf"
+                    style={{ background: palette.primary }}
+                    onClick={handleDownloadPdf}
+                  >
+                    ⬇ Download PDF
+                  </button>
+                </div>
+
+                <button type="button" className="open-menu-link" onClick={() => openPreview(menuPreviewUrl)}>
+                  Open live menu preview →
+                </button>
+                <button type="button" className="open-menu-link secondary" onClick={() => openPreview(sitePreviewUrl)}>
+                  Open full website →
+                </button>
+              </aside>
+            </div>
           </section>
         </div>
 
-        <aside className="branding-preview" aria-label="QR menu preview">
-          <div className="preview-head">
-            <h2>QR menu preview</h2>
-            <p>Branded for table tents & takeaway.</p>
-          </div>
-
-          <div
-            className="qr-preview-card"
-            style={{
-              background: palette.surface,
-              fontFamily: displayStack,
-            }}
-          >
-            {logoDataUrl ? (
-              <img className="qr-logo" src={logoDataUrl} alt="" />
-            ) : null}
-            <div className="qr-frame">
-              <QrCodePreview
-                value={sitePreviewUrl}
-                size={180}
-                alt="Menu QR code"
-                emptyMessage="Set restaurant name to generate QR"
-              />
-            </div>
-            <strong style={{ color: palette.ink, fontFamily: displayStack }}>{restaurantName}</strong>
-            <span style={{ fontFamily: bodyStack }}>Scan to view the menu</span>
-            <button
-              type="button"
-              className="download-pdf"
-              style={{ background: palette.primary }}
-              onClick={handleDownloadPdf}
-            >
-              ⬇ Download PDF
-            </button>
-          </div>
-
-          <button type="button" className="open-menu-link" onClick={() => openPreview(menuPreviewUrl)}>
-            Open live menu preview →
-          </button>
-          <button type="button" className="open-menu-link secondary" onClick={() => openPreview(sitePreviewUrl)}>
-            Open full website →
-          </button>
-        </aside>
       </div>
     </DashboardLayout>
   )

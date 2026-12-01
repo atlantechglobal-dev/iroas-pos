@@ -150,9 +150,12 @@ label.bid-btn input[type='file'] {
 
 .bid-admin-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 20px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.bid-admin-grid > .bid-admin-side {
+  order: -1;
 }
 
 .bid-admin-main {
@@ -248,10 +251,28 @@ label.bid-btn input[type='file'] {
 
 .bid-photo-row {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   gap: 20px;
   margin-bottom: 18px;
   align-items: start;
+}
+
+.bid-logo-frame {
+  height: 280px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  border: 1px solid var(--bid-line);
+  background: #fafaf9;
+}
+
+.bid-logo-frame .bid-photo-preview.round {
+  width: 150px;
+  height: 150px;
+  border-style: solid;
+  border-color: #fff;
+  border-width: 4px;
+  box-shadow: 0 8px 20px rgba(28, 25, 23, 0.12);
 }
 
 .bid-photo-block {
@@ -288,9 +309,7 @@ label.bid-btn input[type='file'] {
 .bid-photo-preview.cover {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  min-height: 200px;
-  max-height: 320px;
+  height: 280px;
   display: block;
   background: #e7e5e4;
 }
@@ -361,7 +380,7 @@ label.bid-btn input[type='file'] {
   position: relative;
   border-radius: 14px;
   overflow: hidden;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   border: 1px solid var(--bid-line);
 }
 
@@ -400,7 +419,7 @@ label.bid-btn input[type='file'] {
 }
 
 .bid-gallery-slot {
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   border-radius: 14px;
   border: 1px dashed var(--bid-line);
   background: #f7f7f8;
@@ -418,22 +437,33 @@ label.bid-btn input[type='file'] {
 }
 
 .bid-admin-side {
-  position: sticky;
-  top: calc(var(--topbar-height, 96px) + 12px);
-  align-self: start;
-  z-index: 2;
+  min-width: 0;
 }
 
 .bid-side-card {
   background: #fff;
   border: 1px solid var(--bid-line);
   border-radius: 20px;
-  padding: 18px;
-  box-shadow: 0 12px 28px rgba(28, 25, 23, 0.06);
+  padding: 20px 22px;
   display: grid;
-  gap: 12px;
-  justify-items: center;
-  text-align: center;
+  grid-template-columns: auto minmax(0, 1fr) minmax(240px, 300px);
+  gap: 22px;
+  align-items: center;
+}
+
+.bid-side-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.bid-side-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--bid-muted);
+  max-width: 420px;
 }
 
 .bid-side-label {
@@ -459,19 +489,19 @@ label.bid-btn input[type='file'] {
 }
 
 .bid-side-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  width: 100%;
+  margin-top: 8px;
 }
 
 .bid-side-actions .bid-btn {
-  width: 100%;
-  padding-inline: 10px;
+  padding-inline: 18px;
 }
 
 .bid-mini-preview {
   width: 100%;
+  text-align: center;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--bid-line);
@@ -526,12 +556,30 @@ label.bid-btn input[type='file'] {
 }
 
 @media (max-width: 1080px) {
-  .bid-admin-grid {
-    grid-template-columns: 1fr;
+  .bid-side-card {
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .bid-admin-side {
-    position: static;
+  .bid-mini-preview {
+    grid-column: 1 / -1;
+    max-width: 360px;
+    justify-self: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .bid-side-card {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+
+  .bid-side-info {
+    align-items: center;
+  }
+
+  .bid-side-actions {
+    justify-content: center;
   }
 }
 
@@ -544,5 +592,13 @@ label.bid-btn input[type='file'] {
 
   .bid-photo-btns {
     flex-direction: row;
+  }
+
+  .bid-logo-frame {
+    height: 200px;
+  }
+
+  .bid-photo-preview.cover {
+    height: 220px;
   }
 }

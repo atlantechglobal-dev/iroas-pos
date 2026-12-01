@@ -41,8 +41,8 @@ function Orders() {
           <p className="eyebrow">Live kitchen</p>
           <h1>Orders</h1>
           <p className="page-desc">
-            POS kitchen and payment lanes. Advance kitchen status here (Received → Completed); URY tracks Draft /
-            Unbilled / Paid. Refreshes every 20s.
+            Every order from your POS, website, table QR and delivery apps. Move orders through the kitchen and take
+            payment here. Updates every 20 seconds.
           </p>
         </div>
         <div className="head-actions">

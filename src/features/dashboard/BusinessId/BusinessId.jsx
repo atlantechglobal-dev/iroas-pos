@@ -422,8 +422,10 @@ function BusinessId() {
               <div className="bid-photo-row">
                 <div className="bid-photo-block">
                   <span>Logo</span>
-                  <div className="bid-photo-preview round">
-                    {logoDataUrl ? <img src={logoDataUrl} alt="" /> : <em>{initials || 'ID'}</em>}
+                  <div className="bid-logo-frame">
+                    <div className="bid-photo-preview round">
+                      {logoDataUrl ? <img src={logoDataUrl} alt="" /> : <em>{initials || 'ID'}</em>}
+                    </div>
                   </div>
                   <div className="bid-photo-btns">
                     <label className="bid-btn ghost compact">
@@ -502,18 +504,21 @@ function BusinessId() {
 
           <aside className="bid-admin-side">
             <div className="bid-side-card">
-              <p className="bid-side-label">Public Business ID</p>
-              <strong className="bid-side-link">{displayHost}</strong>
               <div className="bid-side-qr">
-                <QrCodePreview value={publicUrl} size={168} alt="Business ID QR" />
+                <QrCodePreview value={publicUrl} size={148} alt="Business ID QR" />
               </div>
-              <div className="bid-side-actions">
-                <button type="button" className="bid-btn ghost" onClick={downloadQr}>
-                  Download QR
-                </button>
-                <button type="button" className="bid-btn primary" onClick={openLive}>
-                  Preview card
-                </button>
+              <div className="bid-side-info">
+                <p className="bid-side-label">Public Business ID</p>
+                <strong className="bid-side-link">{displayHost}</strong>
+                <p className="bid-side-hint">Guests scan this code or open the link to see your card, call, get directions and save your contact.</p>
+                <div className="bid-side-actions">
+                  <button type="button" className="bid-btn ghost" onClick={downloadQr}>
+                    Download QR
+                  </button>
+                  <button type="button" className="bid-btn primary" onClick={openLive}>
+                    Preview card
+                  </button>
+                </div>
               </div>
               <div className="bid-mini-preview">
                 <div

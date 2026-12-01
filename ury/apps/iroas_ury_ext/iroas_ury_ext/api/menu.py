@@ -49,6 +49,9 @@ def stock_menu_item(item_code, qty=0):
     if not frappe.has_permission("URY Menu", "write"):
         frappe.throw(_("You do not have permission to change the menu."), frappe.PermissionError)
 
+    if frappe.db.exists("Product Bundle", {"new_item_code": item_code, "disabled": 0}):
+        frappe.throw(_("A combo sells from the stock of its items. Add stock to those items instead."))
+
     branch = getBranch()
     if not _on_branch_menu(item_code, branch):
         frappe.throw(_("Menu item not found."), frappe.DoesNotExistError)
