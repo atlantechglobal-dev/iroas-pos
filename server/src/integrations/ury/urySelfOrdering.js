@@ -402,7 +402,7 @@ export async function submitGuestOrder(tenant, input = {}) {
   if (availability) {
     const blocked = items.find((item) => {
       const row = availability.get(item.code)
-      return row && (!row.sellable || row.availableQty < item.qty)
+      return row && (!row.sellable || (row.availableQty != null && row.availableQty < item.qty))
     })
     if (blocked) {
       throw new GuestOrderError('item_unavailable', 'An item in your order is not available today. Please review your cart.', { status: 422 })

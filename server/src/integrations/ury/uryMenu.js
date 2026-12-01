@@ -131,7 +131,9 @@ export async function sellableByCode(client, { posProfile, branch, company, code
         const message = body?.message
         if (!message || typeof message.sellable !== 'boolean') return null
         const qty = Number(message.available_qty)
-        return { code, sellable: message.sellable === true, availableQty: Number.isFinite(qty) ? qty : 0 }
+        // "Always Available" items (e.g. combos) come back sellable with no quantity: unlimited.
+        const unlimited = message.available_qty == null && message.sellable === true
+        return { code, sellable: message.sellable === true, availableQty: unlimited ? null : Number.isFinite(qty) ? qty : 0 }
       } catch (err) {
         if (err instanceof UryError && (err.code === 'not_found' || err.status === 404 || err.code === 'forbidden')) return null
         throw err

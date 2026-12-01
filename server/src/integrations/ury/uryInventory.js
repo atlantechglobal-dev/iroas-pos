@@ -61,22 +61,26 @@ export async function getUryInventory(tenant) {
   ])
 
   const qtyByItem = new Map()
+  const valueByItem = new Map()
   for (const bin of bins) {
     const byWarehouse = qtyByItem.get(bin.item_code) || {}
-    byWarehouse[bin.warehouse] = roundQty(Number(bin.actual_qty) || 0)
+    const actual = Number(bin.actual_qty) || 0
+    byWarehouse[bin.warehouse] = roundQty(actual)
     qtyByItem.set(bin.item_code, byWarehouse)
+    if (actual > 0) valueByItem.set(bin.item_code, (valueByItem.get(bin.item_code) || 0) + actual * (Number(bin.valuation_rate) || 0))
   }
   const names = new Map(items.map((item) => [item.name, item.item_name || item.name]))
   const rows = items.map((item) => {
     const stock = qtyByItem.get(item.name) || {}
     const total = roundQty(Object.values(stock).reduce((sum, qty) => sum + qty, 0))
     const atPos = stock[ctx.posWarehouse] || 0
+    const value = valueByItem.get(item.name) || 0
     return {
       code: item.name,
       name: item.item_name || item.name,
       group: item.item_group || '',
       uom: item.stock_uom || '',
-      valuationRate: Number(item.valuation_rate) || 0,
+      valuationRate: total > 0 && value > 0 ? Math.round((value / total) * 100) / 100 : Number(item.valuation_rate) || 0,
       stock,
       total,
       atPos,

@@ -279,7 +279,7 @@ export async function placeUryOrder(tenant, input = {}) {
     const qty = Math.trunc(Number(line?.qty))
     const menuItem = menu.get(code)
     const avail = availability?.get(code)
-    if (!menuItem || menuItem.disabled === 1 || (avail && (!avail.sellable || avail.availableQty < qty))) {
+    if (!menuItem || menuItem.disabled === 1 || (avail && (!avail.sellable || (avail.availableQty != null && avail.availableQty < qty)))) {
       throw new OrderingError('item_unavailable', `${menuItem?.item_name || code || 'This item'} is not available today.`)
     }
     if (!(qty >= 1 && qty <= MAX_QTY)) throw new OrderingError('invalid_qty', `Quantity must be 1–${MAX_QTY}.`)
