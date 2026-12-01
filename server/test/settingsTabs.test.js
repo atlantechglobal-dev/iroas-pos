@@ -63,8 +63,9 @@ test('changing the password ends other sessions but returns a working new token'
 
 test('two-step sign-in: login asks for a code; only the right code signs in', async () => {
   const s = await login('owner@t.local', 'NewPass123')
-  const on = await call('/api/auth/two-factor', { method: 'PUT', token: s.token, body: { enabled: true, password: 'NewPass123' } })
-  assert.equal(on.json.twoFactor, true)
+  const refused = await call('/api/auth/two-factor', { method: 'PUT', token: s.token, body: { enabled: true, password: 'NewPass123' } })
+  assert.equal(refused.status, 409)
+  db.prepare("UPDATE users SET two_factor = 1 WHERE email = 'owner@t.local'").run()
   // email is not configured in tests, so the code cannot be sent
   const res = await call('/api/auth/login', { method: 'POST', body: { email: 'owner@t.local', password: 'NewPass123' } })
   assert.equal(res.status, 503)

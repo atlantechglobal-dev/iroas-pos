@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import { db } from '../infra/db.js'
-import { sendEmail } from './emailService.js'
+import { isEmailConfigured, sendEmail } from './emailService.js'
 
 const CODE_TTL_MIN = 10
 const MAX_ATTEMPTS = 5
@@ -100,6 +100,9 @@ export function setTwoFactor(userId, { enabled, password }) {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId)
   if (!user) throw new SecurityError('not_found', 'Account not found.', 404)
   requirePassword(user, password)
+  if (enabled && !isEmailConfigured()) {
+    throw new SecurityError('email_not_ready', 'Sign-in codes are sent by email, and IROAS email is not set up yet. Please contact IROAS support.', 409)
+  }
   db.prepare('UPDATE users SET two_factor = ? WHERE id = ?').run(enabled ? 1 : 0, userId)
 }
 
