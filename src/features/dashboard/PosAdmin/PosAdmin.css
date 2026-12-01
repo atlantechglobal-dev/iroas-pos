@@ -703,16 +703,35 @@
   margin-bottom: 12px;
 }
 
-.pa-modal .pa-unknown {
-  padding: 14px;
-  border-radius: 14px;
-  background: #fff4e8;
-  margin-bottom: 12px;
+.pa-modal .pa-scan-table tr.is-new td {
+  background: #fff8ef;
 }
 
-.pa-modal .pa-unknown strong {
-  display: block;
-  margin-bottom: 4px;
+.pa-modal .pa-scan-table td input:not([type='number']),
+.pa-modal .pa-scan-table td select {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+}
+
+.pa-modal .pa-scan-table td select[aria-label='Same as an existing item'] {
+  margin-top: 6px;
+  height: 32px;
+  font-size: 12.5px;
+  color: #6b6b70;
+}
+
+.pa-modal .pa-scan-table td input.is-missing {
+  border-color: #e0a14a;
+}
+
+.pa-modal .pa-scan-table td:first-child {
+  min-width: 220px;
+}
+
+.pa-modal .pa-scan-table td:nth-child(2) {
+  width: 96px;
 }
 
 .pos-admin-page .pa-barcode-cell {

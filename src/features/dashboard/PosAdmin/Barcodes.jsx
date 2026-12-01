@@ -213,43 +213,67 @@ export function CameraScanner({ onCode, onError }) {
 export function ScanStockModal({ inventory, onClose, onDone }) {
   const toast = useToast()
   const stores = inventory.warehouses.find((w) => /stores/i.test(w)) || inventory.posWarehouse
+  const uoms = inventory.uoms?.length ? inventory.uoms : ['Nos']
   const [warehouse, setWarehouse] = useState(stores)
   const [input, setInput] = useState('')
   const [lines, setLines] = useState([])
-  const [unknown, setUnknown] = useState(null)
+  const [looking, setLooking] = useState(0)
   const [camera, setCamera] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const inputRef = useRef(null)
   const lastScan = useRef({ code: '', at: 0 })
+  const pending = useRef(new Map())
 
-  const addLine = (item, name, uom) =>
+  const keyOf = (line) => line.item || `new:${line.barcode}`
+  const update = (key, patch) => setLines((current) => current.map((l) => (keyOf(l) === key ? { ...l, ...patch } : l)))
+
+  const addLine = (line, count = 1) =>
     setLines((current) => {
-      const found = current.find((l) => l.item === item)
-      if (found) return current.map((l) => (l.item === item ? { ...l, qty: l.qty + 1 } : l))
-      return [{ item, name, uom, qty: 1 }, ...current]
+      const key = keyOf(line)
+      const found = current.find((l) => keyOf(l) === key)
+      if (found) return current.map((l) => (keyOf(l) === key ? { ...l, qty: l.qty + count } : l))
+      return [{ ...line, qty: count }, ...current]
     })
+
+  const byName = (name) => {
+    const n = String(name || '').trim().toLowerCase()
+    return n ? inventory.items.find((i) => i.name.trim().toLowerCase() === n) : null
+  }
 
   const handleCode = async (raw) => {
     const code = String(raw || '').trim()
     if (!code) return
     const now = Date.now()
-    if (code === lastScan.current.code && now - lastScan.current.at < 1500) return
+    if (code === lastScan.current.code && now - lastScan.current.at < 1200) return
     lastScan.current = { code, at: now }
     setError('')
     const local = inventory.items.find((i) => i.barcodes?.includes(code) || i.code === code)
-    if (local) {
-      addLine(local.code, local.name, local.uom)
+    if (local) return addLine({ item: local.code, name: local.name, uom: local.uom })
+    if (lines.some((l) => !l.item && l.barcode === code)) return addLine({ barcode: code })
+    if (pending.current.has(code)) {
+      pending.current.set(code, pending.current.get(code) + 1)
       return
     }
+    pending.current.set(code, 1)
+    setLooking((n) => n + 1)
     try {
-      const res = await api.lookupBarcode(code)
-      const found = res?.data
-      if (found?.found && found.isStockItem && !found.disabled) addLine(found.item, found.itemName, found.uom)
-      else if (found?.found) setError(`${found.itemName} does not keep stock.`)
-      else setUnknown({ barcode: code, suggestion: found?.suggestion?.name || '', linkTo: '', newName: found?.suggestion?.name || '' })
+      const found = (await api.lookupBarcode(code))?.data
+      const count = pending.current.get(code) || 1
+      if (found?.found) {
+        if (found.isStockItem && !found.disabled) addLine({ item: found.item, name: found.itemName, uom: found.uom }, count)
+        else setError(`${found.itemName} does not keep stock, so it cannot be received.`)
+        return
+      }
+      const suggestion = found?.suggestion
+      const same = byName(suggestion?.name)
+      if (same) addLine({ item: same.code, name: same.name, uom: same.uom, barcode: code, linked: true }, count)
+      else addLine({ barcode: code, name: suggestion?.name || '', uom: uoms.includes(suggestion?.uom) ? suggestion.uom : uoms[0], source: suggestion?.source || '' }, count)
     } catch (err) {
       setError(err?.message || 'Could not look up this barcode.')
+    } finally {
+      pending.current.delete(code)
+      setLooking((n) => n - 1)
     }
   }
 
@@ -260,36 +284,30 @@ export function ScanStockModal({ inventory, onClose, onDone }) {
     inputRef.current?.focus()
   }
 
-  const resolveUnknown = async (mode) => {
-    setBusy(true)
-    setError('')
-    try {
-      if (mode === 'link') {
-        const item = inventory.items.find((i) => i.code === unknown.linkTo)
-        await api.assignBarcode(unknown.linkTo, unknown.barcode)
-        addLine(item.code, item.name, item.uom)
-        toast.success(`Barcode linked to ${item.name}.`)
-      } else {
-        const res = await api.createPosStockItem({ name: unknown.newName, uom: 'Nos', group: inventory.groups.includes('Products') ? 'Products' : '', barcode: unknown.barcode })
-        const created = res?.data
-        addLine(created.code, unknown.newName.trim(), 'Nos')
-        toast.success(`${unknown.newName.trim()} added to inventory.`)
-      }
-      setUnknown(null)
-    } catch (err) {
-      setError(err?.message || 'Could not save.')
-    } finally {
-      setBusy(false)
-      inputRef.current?.focus()
-    }
+  const useExisting = (line, itemCode) => {
+    const item = inventory.items.find((i) => i.code === itemCode)
+    if (!item) return
+    setLines((current) => {
+      const rest = current.filter((l) => keyOf(l) !== keyOf(line))
+      const other = rest.find((l) => l.item === item.code)
+      if (other) return rest.map((l) => (l === other ? { ...l, qty: l.qty + line.qty, barcode: l.barcode || line.barcode } : l))
+      return [{ item: item.code, name: item.name, uom: item.uom, barcode: line.barcode, linked: true, qty: line.qty }, ...rest]
+    })
   }
+
+  const unnamed = lines.filter((l) => !l.item && !l.name.trim()).length
+  const total = lines.reduce((s, l) => s + (Number(l.qty) || 0), 0)
 
   const save = async () => {
     setBusy(true)
     setError('')
     try {
-      const res = await api.receiveScannedStock({ warehouse, lines: lines.map((l) => ({ item: l.item, qty: l.qty })) })
-      toast.success(`Received ${lines.length} item${lines.length === 1 ? '' : 's'} into stock.`)
+      const res = await api.receiveScannedStock({
+        warehouse,
+        lines: lines.map((l) => (l.item ? { item: l.item, qty: l.qty, barcode: l.linked ? l.barcode : undefined } : { barcode: l.barcode, name: l.name.trim(), uom: l.uom, qty: l.qty })),
+      })
+      const created = lines.filter((l) => !l.item).length
+      toast.success(`Received ${lines.length} item${lines.length === 1 ? '' : 's'} into stock${created ? `, ${created} new` : ''}.`)
       onDone(res?.data?.inventory)
     } catch (err) {
       setError(err?.message || 'Could not receive the stock.')
@@ -301,7 +319,7 @@ export function ScanStockModal({ inventory, onClose, onDone }) {
     <Modal
       wide
       title="Scan stock in"
-      subtitle="Scan each product with a barcode scanner or your phone camera. Scanning the same product again adds one more."
+      subtitle="Scan each product. Known products are counted; new barcodes are looked up online and filled in for you."
       busy={busy}
       onClose={onClose}
       onSubmit={submitInput}
@@ -310,8 +328,8 @@ export function ScanStockModal({ inventory, onClose, onDone }) {
           <button type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
-          <button type="button" className="is-primary" disabled={busy || !lines.length} onClick={save}>
-            {busy ? 'Saving…' : `Receive ${lines.reduce((s, l) => s + l.qty, 0) || ''} into stock`}
+          <button type="button" className="is-primary" disabled={busy || !lines.length || unnamed > 0 || looking > 0} onClick={save}>
+            {busy ? 'Saving…' : `Receive ${total || ''} into stock`}
           </button>
         </footer>
       }
@@ -336,90 +354,104 @@ export function ScanStockModal({ inventory, onClose, onDone }) {
         <button type="button" className="pa-btn" onClick={() => { setError(''); setCamera((on) => !on) }}>
           {camera ? 'Stop camera' : 'Scan with camera'}
         </button>
+        {looking ? <span className="pa-hint">Looking up product…</span> : null}
       </div>
       <p className="pa-hint" style={{ marginTop: -4 }}>
         With a barcode scanner, keep the cursor in the Barcode box and scan; each scan adds one. You can also type the number and press Enter.
       </p>
       {camera ? <CameraScanner onCode={handleCode} onError={(message) => { setError(message); setCamera(false) }} /> : null}
 
-      {unknown ? (
-        <div className="pa-unknown">
-          <strong>New barcode: {unknown.barcode}</strong>
-          <p className="pa-sub">{unknown.suggestion ? `Looks like “${unknown.suggestion}”.` : 'This barcode is not linked to any item yet.'}</p>
-          <div className="pa-grid-2">
-            <label>
-              Link to an existing item
-              <select value={unknown.linkTo} onChange={(e) => setUnknown({ ...unknown, linkTo: e.target.value })}>
-                <option value="">Choose an item</option>
-                {inventory.items.map((i) => (
-                  <option key={i.code} value={i.code}>
-                    {i.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Or create a new item
-              <input value={unknown.newName} maxLength={140} onChange={(e) => setUnknown({ ...unknown, newName: e.target.value })} placeholder="Product name" />
-            </label>
-          </div>
-          <div className="pa-actions">
-            <button type="button" className="pa-btn" disabled={busy || !unknown.linkTo} onClick={() => resolveUnknown('link')}>
-              Link barcode
-            </button>
-            <button type="button" className="pa-btn is-primary" disabled={busy || !unknown.newName.trim()} onClick={() => resolveUnknown('create')}>
-              Create item
-            </button>
-            <button type="button" className="pa-btn" disabled={busy} onClick={() => setUnknown(null)}>
-              Skip
-            </button>
-          </div>
-        </div>
-      ) : null}
-
       {lines.length ? (
         <div className="pa-table-wrap" style={{ marginBottom: 12 }}>
-          <table className="pa-table">
+          <table className="pa-table pa-scan-table">
             <thead>
               <tr>
                 <th>Item</th>
+                <th>Unit</th>
                 <th className="num">Quantity</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {lines.map((line) => (
-                <tr key={line.item}>
-                  <td>
-                    <strong>{line.name}</strong>
-                    <small>{line.item}</small>
-                  </td>
-                  <td className="num">
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
-                      value={line.qty}
-                      aria-label={`Quantity of ${line.name}`}
-                      onChange={(e) => setLines((current) => current.map((l) => (l.item === line.item ? { ...l, qty: Math.max(Number(e.target.value) || 0, 0) } : l)))}
-                      style={{ width: 80, height: 34, textAlign: 'right' }}
-                    />{' '}
-                    {line.uom}
-                  </td>
-                  <td className="num">
-                    <button type="button" className="pa-link-btn" onClick={() => setLines((current) => current.filter((l) => l.item !== line.item))}>
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {lines.map((line) => {
+                const key = keyOf(line)
+                return (
+                  <tr key={key} className={line.item ? '' : 'is-new'}>
+                    <td>
+                      {line.item ? (
+                        <>
+                          <strong>{line.name}</strong>
+                          <small>{line.linked ? `Barcode ${line.barcode} will be linked` : line.item}</small>
+                        </>
+                      ) : (
+                        <>
+                          <input
+                            value={line.name}
+                            maxLength={140}
+                            placeholder="Type the product name"
+                            aria-label={`Name for barcode ${line.barcode}`}
+                            onChange={(e) => update(key, { name: e.target.value })}
+                            className={line.name.trim() ? '' : 'is-missing'}
+                          />
+                          <small>
+                            New item · {line.barcode} · {line.source ? `name from ${line.source}` : 'not found online, type the name'}
+                          </small>
+                          {inventory.items.length ? (
+                            <select value="" aria-label="Same as an existing item" onChange={(e) => useExisting(line, e.target.value)}>
+                              <option value="">…or it is an item I already have</option>
+                              {inventory.items.map((i) => (
+                                <option key={i.code} value={i.code}>
+                                  {i.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : null}
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      {line.item ? (
+                        line.uom
+                      ) : (
+                        <select value={line.uom} aria-label="Unit" onChange={(e) => update(key, { uom: e.target.value })}>
+                          {uoms.map((u) => (
+                            <option key={u} value={u}>
+                              {u}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td className="num">
+                      <input
+                        type="number"
+                        min="1"
+                        step="any"
+                        value={line.qty}
+                        aria-label={`Quantity of ${line.name || line.barcode}`}
+                        onChange={(e) => update(key, { qty: Math.max(Number(e.target.value) || 0, 0) })}
+                        style={{ width: 80, height: 34, textAlign: 'right' }}
+                      />
+                    </td>
+                    <td className="num">
+                      <button type="button" className="pa-link-btn" onClick={() => setLines((current) => current.filter((l) => keyOf(l) !== key))}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       ) : (
         <p className="pa-empty">Nothing scanned yet.</p>
       )}
-      {lines.length ? <p className="pa-hint">Total: {qty(lines.reduce((s, l) => s + l.qty, 0))} units of {lines.length} item(s).</p> : null}
+      {lines.length ? (
+        <p className="pa-hint">
+          Total: {qty(total)} units of {lines.length} item(s).{unnamed ? ` Type a name for ${unnamed} new item${unnamed === 1 ? '' : 's'} to continue.` : ''}
+        </p>
+      ) : null}
       {error ? <p className="pa-error">{error}</p> : null}
     </Modal>
   )

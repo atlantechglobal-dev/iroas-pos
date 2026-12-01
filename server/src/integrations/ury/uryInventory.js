@@ -3,7 +3,7 @@
 
 import { UryError } from './uryClient.js'
 import { PosEditError, cleanText, rethrowPosEdit, roundQty } from './posEditError.js'
-import { assignUryBarcode, listUryBarcodes } from './uryBarcodes.js'
+import { assignUryBarcode, listUryBarcodes, lookupUryBarcode } from './uryBarcodes.js'
 
 const LOW_STOCK = 5
 const MAX_QTY = 1_000_000
@@ -220,10 +220,21 @@ export async function receiveScannedStock(tenant, input = {}) {
   const ctx = await posContext(tenant)
   const warehouse = cleanText(input.warehouse)
   if (!ctx.warehouses.includes(warehouse)) throw new PosEditError('invalid_warehouse', 'Choose the warehouse to receive into.')
+  const lines = Array.isArray(input.lines) ? input.lines.slice(0, 200) : []
+  for (const line of lines) {
+    if (!cleanText(line?.item) && !cleanText(line?.name)) throw new PosEditError('name_required', 'Enter a name for every new item.')
+    amount(line?.qty, 'quantity')
+  }
   const merged = new Map()
-  for (const line of Array.isArray(input.lines) ? input.lines.slice(0, 200) : []) {
-    const item = cleanText(line?.item)
-    if (!item) continue
+  for (const line of lines) {
+    let item = cleanText(line?.item)
+    const barcode = cleanText(line?.barcode, 40)
+    if (!item) {
+      const existing = barcode ? await lookupUryBarcode(tenant, barcode) : null
+      item = existing?.found ? existing.item : await insertStockItem(tenant, { name: line.name, uom: line.uom, group: input.group, barcode })
+    } else if (barcode) {
+      await assignUryBarcode(tenant, item, barcode)
+    }
     merged.set(item, roundQty((merged.get(item) || 0) + amount(line?.qty, 'quantity')))
   }
   if (!merged.size) throw new PosEditError('lines_required', 'Scan at least one item.')
@@ -251,13 +262,22 @@ function itemCode(name) {
 /** A stock-only item (an ingredient or packaging), with optional opening stock. */
 export async function createUryStockItem(tenant, input = {}) {
   const ctx = await posContext(tenant)
-  const name = cleanText(input.name)
-  const uom = cleanText(input.uom) || 'Nos'
-  const group = cleanText(input.group) || 'Raw Material'
-  if (!name) throw new PosEditError('name_required', 'Enter an item name.')
-  if (!UOM_CHOICES.includes(uom)) throw new PosEditError('invalid_uom', 'Choose a unit.')
   const opening = input.openingQty === '' || input.openingQty == null ? 0 : Number(input.openingQty)
   if (!Number.isFinite(opening) || opening < 0 || opening > MAX_QTY) throw new PosEditError('invalid_qty', 'Enter a valid opening quantity.')
+  const code = await insertStockItem(tenant, { ...input, group: cleanText(input.group) || 'Raw Material' })
+  if (opening > 0) {
+    const to = ctx.warehouses.includes(input.warehouse) ? input.warehouse : ctx.warehouses.find((w) => /stores/i.test(w)) || ctx.posWarehouse
+    await postStockEntry(tenant, ctx, { type: 'receive', item: code, qty: roundQty(opening), to, rate: Number(input.rate) || 0, note: 'Opening stock' })
+  }
+  return { code, inventory: await getUryInventory(tenant) }
+}
+
+async function insertStockItem(tenant, input) {
+  const name = cleanText(input.name)
+  const uom = cleanText(input.uom) || 'Nos'
+  const group = cleanText(input.group) || 'Products'
+  if (!name) throw new PosEditError('name_required', 'Enter an item name.')
+  if (!UOM_CHOICES.includes(uom)) throw new PosEditError('invalid_uom', 'Choose a unit.')
 
   let code = itemCode(name)
   for (let n = 0; n < 50; n += 1) {
@@ -287,9 +307,5 @@ export async function createUryStockItem(tenant, input = {}) {
     rethrowPosEdit(err, 'Your POS login cannot add items.')
   }
   if (cleanText(input.barcode)) await assignUryBarcode(tenant, code, input.barcode)
-  if (opening > 0) {
-    const to = ctx.warehouses.includes(input.warehouse) ? input.warehouse : ctx.warehouses.find((w) => /stores/i.test(w)) || ctx.posWarehouse
-    await postStockEntry(tenant, ctx, { type: 'receive', item: code, qty: roundQty(opening), to, rate: Number(input.rate) || 0, note: 'Opening stock' })
-  }
-  return { code, inventory: await getUryInventory(tenant) }
+  return code
 }

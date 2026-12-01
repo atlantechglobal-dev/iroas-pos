@@ -21,27 +21,70 @@ function code(value) {
   return text
 }
 
-async function suggestProduct(barcode) {
-  if (!/^\d{8,14}$/.test(barcode)) return null
+const OPEN_FACTS = [
+  ['https://world.openfoodfacts.org', 'Open Food Facts'],
+  ['https://world.openproductsfacts.org', 'Open Products Facts'],
+  ['https://world.openbeautyfacts.org', 'Open Beauty Facts'],
+]
+const suggestions = new Map()
+
+async function getJson(url) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 4000)
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=product_name,brands,quantity`, {
-      headers: { 'User-Agent': 'IROAS-POS/1.0' },
-      signal: controller.signal,
-    })
-    if (!res.ok) return null
-    const body = await res.json()
-    const p = body?.status === 1 ? body.product : null
-    if (!p?.product_name) return null
-    const quantity = p.quantity && !p.product_name.toLowerCase().includes(String(p.quantity).toLowerCase()) ? p.quantity : ''
-    const name = [p.product_name, quantity].filter(Boolean).join(' ')
-    return { name: name.slice(0, 140), source: 'Open Food Facts' }
+    const res = await fetch(url, { headers: { 'User-Agent': 'IROAS-POS/1.0' }, signal: controller.signal })
+    return res.ok ? await res.json() : null
   } catch {
     return null
   } finally {
     clearTimeout(timer)
   }
+}
+
+const tidy = (v) => String(v || '').replace(/\s+/g, ' ').trim()
+
+/** "6 x 330 ml" is a pack; anything else scanned is counted one piece at a time. */
+export function uomFor(quantity) {
+  return /\d\s*[x×]\s*\d/i.test(String(quantity || '')) ? 'Pack' : 'Nos'
+}
+
+export function productName({ name, brand, quantity }) {
+  let text = tidy(name)
+  const b = tidy(String(brand || '').split(',')[0])
+  if (b && b.length <= 24 && !/\b(SA|NV|LTD|PTY|INC|LLC)\b/i.test(b) && !text.toLowerCase().includes(b.toLowerCase())) text = `${b} ${text}`
+  const q = tidy(quantity)
+  if (q && !text.toLowerCase().replace(/\s/g, '').includes(q.toLowerCase().replace(/\s/g, ''))) text = `${text} ${q}`
+  return text.slice(0, 140)
+}
+
+async function fromOpenFacts(base, source, barcode) {
+  const body = await getJson(`${base}/api/v2/product/${barcode}.json?fields=product_name,product_name_en,brands,quantity`)
+  const p = body?.status === 1 ? body.product : null
+  const name = tidy(p?.product_name_en || p?.product_name)
+  if (!name) return null
+  return { name: productName({ name, brand: p.brands, quantity: p.quantity }), uom: uomFor(p.quantity), source }
+}
+
+async function fromUpcItemDb(barcode) {
+  const body = await getJson(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`)
+  const name = tidy(body?.items?.[0]?.title)
+  if (!name) return null
+  return { name: productName({ name, brand: body.items[0].brand }), uom: /\b\d+\s*(x|pack|pk)\b/i.test(name) ? 'Pack' : 'Nos', source: 'UPCitemdb' }
+}
+
+/** Looks the barcode up in free public product databases, best source first. */
+async function suggestProduct(barcode) {
+  if (!/^\d{8,14}$/.test(barcode) || /^2\d{12}$/.test(barcode)) return null
+  if (suggestions.has(barcode)) return suggestions.get(barcode)
+  const lookups = [...OPEN_FACTS.map(([base, source]) => fromOpenFacts(base, source, barcode)), fromUpcItemDb(barcode)]
+  let found = null
+  for (const lookup of lookups) {
+    found = await lookup
+    if (found) break
+  }
+  if (suggestions.size > 2000) suggestions.clear()
+  suggestions.set(barcode, found)
+  return found
 }
 
 export async function lookupUryBarcode(tenant, value) {
