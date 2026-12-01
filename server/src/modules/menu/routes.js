@@ -2,13 +2,14 @@ import { Router } from 'express'
 import { db } from '../../infra/db.js'
 import { requireAuth } from '../../middleware/auth.js'
 import { mediaPath } from '../public/routes.js'
+import { restaurantForUser, teamWriteGuard } from '../../services/team.js'
 
 const router = Router()
 
 const TINTS = ['tint-green', 'tint-blue', 'tint-peach', 'tint-mint', 'tint-lime', 'tint-gray', 'tint-rose', 'tint-violet']
 
-function getOwnRestaurant(ownerId) {
-  return db.prepare('SELECT * FROM restaurants WHERE owner_id = ?').get(ownerId)
+function getOwnRestaurant(userId) {
+  return restaurantForUser(userId)
 }
 
 function slugify(value) {
@@ -186,6 +187,7 @@ router.get('/public/:slug', (req, res) => {
 })
 
 router.use(requireAuth)
+router.use(teamWriteGuard('/menu'))
 
 router.get('/', (req, res) => {
   const restaurant = getOwnRestaurant(req.user.id)

@@ -222,7 +222,16 @@ export function AuthProvider({ children }) {
 
   const login = useCallback(
     async (credentials, redirectTo) => {
-      const { token, user: loggedInUser } = await authApi.login(credentials)
+      const result = await authApi.login(credentials)
+      if (result.twoFactorRequired) return { twoFactor: result }
+      return completeLogin(result.token, result.user, redirectTo)
+    },
+    [completeLogin],
+  )
+
+  const verifyTwoFactor = useCallback(
+    async (challengeId, code, redirectTo) => {
+      const { token, user: loggedInUser } = await authApi.verifyLogin(challengeId, code)
       return completeLogin(token, loggedInUser, redirectTo)
     },
     [completeLogin],
@@ -248,6 +257,7 @@ export function AuthProvider({ children }) {
         navigate(ROUTES.ACCOUNT_THANKS, { replace: true, state: { email: result.email } })
         return null
       }
+      if (result.twoFactorRequired) return { twoFactor: result }
       return completeLogin(result.token, result.user, redirectTo)
     },
     [completeLogin, navigate],
@@ -265,6 +275,7 @@ export function AuthProvider({ children }) {
       businessCategory,
       initializing,
       login,
+      verifyTwoFactor,
       loginWithGoogle,
       logout,
       setUser,
@@ -281,6 +292,7 @@ export function AuthProvider({ children }) {
       businessCategory,
       initializing,
       login,
+      verifyTwoFactor,
       loginWithGoogle,
       logout,
     ],

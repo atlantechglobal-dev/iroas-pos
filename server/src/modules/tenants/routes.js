@@ -73,6 +73,11 @@ import { createBranch, listBranches, requestBranchId } from '../../integrations/
 import { ConnectionError, deleteConnection, getConnection, listConnections, saveConnection } from '../../services/connections.js'
 import { DeliveryOrderError, ingestDeliveryOrder, recentDeliveryOrders, sampleDeliveryPayload } from '../../services/deliveryOrders.js'
 import { GuestOrderError } from '../../integrations/ury/urySelfOrdering.js'
+import { TeamError, inviteMember, listTeam, removeMember, resendInvite, restaurantForUser, teamWriteGuard, updateMember } from '../../services/team.js'
+import { listAudit, recordAudit } from '../../services/tenantAudit.js'
+import { PrivacyError, eraseGuest, getPrivacySettings, savePrivacySettings, searchGuest } from '../../services/privacy.js'
+import { EXPORTS, backupStatus, exportCounts, exportCsv, exportJson } from '../../services/dataExport.js'
+import { BillingError, billingOverview, invoiceHtml, requestPlanChange } from '../../services/billing.js'
 import { restaurantEmailAccount, restaurantWhatsAppAccount, sendMessagingTest } from '../../services/restaurantMessaging.js'
 import { attachKitchenProgress, setKitchenStep } from '../../integrations/ury/uryKitchenFlow.js'
 import { StaffEditError, createUryStaffUser, deleteUryStaffUser, getUryStaffUser, listUryStaff, updateUryStaffUser } from '../../integrations/ury/uryStaff.js'
@@ -86,11 +91,25 @@ import { closeUryShift, getUryShift, openUryShift } from '../../integrations/ury
 
 const router = Router()
 
-function getOwnRestaurant(ownerId) {
-  return db.prepare('SELECT * FROM restaurants WHERE owner_id = ?').get(ownerId)
+function getOwnRestaurant(userId) {
+  return restaurantForUser(userId)
 }
 
 router.use(requireAuth)
+router.use(teamWriteGuard())
+// Audit every successful change made from the panel.
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next()
+  res.on('finish', () => {
+    if (res.statusCode >= 400 || !req.access) return
+    try {
+      recordAudit({ restaurantId: req.access.restaurantId, user: req.user, ip: req.get('x-forwarded-for') || req.ip, method: req.method, path: req.path, body: req.body })
+    } catch (err) {
+      console.warn('[audit] could not record', err.message)
+    }
+  })
+  next()
+})
 
 function parseSettings(restaurant) {
   return parseRestaurantSettings(restaurant)
@@ -114,7 +133,7 @@ router.get('/', async (req, res) => {
     return res.status(403).json({ error: 'This account has been closed.' })
   }
   const posProfile = await getPosProfileOverlay(restaurant.id)
-  res.json({ restaurant: { ...restaurant, ...(posProfile || {}), settings: parseSettings(restaurant) } })
+  res.json({ restaurant: { ...restaurant, ...(posProfile || {}), settings: parseSettings(restaurant) }, access: { role: req.access?.role || 'owner' } })
 })
 
 router.put('/profile', async (req, res) => {
@@ -1554,6 +1573,86 @@ router.post('/pos-branches', async (req, res) => {
     res.status(201).json({ success: true, data: { branches } })
   } catch (err) {
     sendPosError(res, err, { label: 'pos-branches:create', restaurantId: restaurant.id, unavailableMessage: 'Could not create the branch. Please try again.' })
+  }
+})
+
+function teamRoute(method, path, handler) {
+  router[method](path, async (req, res) => {
+    const restaurant = getPosRestaurant(req, res)
+    if (!restaurant) return
+    try {
+      res.json({ success: true, data: await handler(restaurant, req) })
+    } catch (err) {
+      if (err instanceof TeamError) return res.status(err.status).json({ success: false, code: err.code, error: err.message })
+      console.error('[team]', err)
+      res.status(500).json({ success: false, error: 'Something went wrong. Please try again.' })
+    }
+  })
+}
+
+teamRoute('get', '/team', (restaurant) => listTeam(restaurant.id))
+teamRoute('post', '/team', (restaurant, req) => inviteMember(restaurant, req.user.id, req.body || {}))
+teamRoute('post', '/team/:id/resend', (restaurant, req) => resendInvite(restaurant, req.params.id))
+teamRoute('patch', '/team/:id', (restaurant, req) => updateMember(restaurant.id, req.params.id, req.body || {}))
+teamRoute('delete', '/team/:id', (restaurant, req) => removeMember(restaurant.id, req.params.id))
+teamRoute('get', '/audit', (restaurant, req) => listAudit(restaurant.id, { area: String(req.query.area || ''), q: String(req.query.q || '').slice(0, 80) }))
+
+function settingsRoute(method, path, handler) {
+  router[method](path, async (req, res) => {
+    const restaurant = getPosRestaurant(req, res)
+    if (!restaurant) return
+    try {
+      res.json({ success: true, data: await handler(restaurant, req) })
+    } catch (err) {
+      if (err instanceof PrivacyError || err instanceof BillingError) return res.status(err.status).json({ success: false, code: err.code, error: err.message })
+      console.error('[settings]', err)
+      res.status(500).json({ success: false, error: 'Something went wrong. Please try again.' })
+    }
+  })
+}
+
+async function optionalTenant(restaurantId) {
+  try {
+    return await resolveUryTenant(restaurantId)
+  } catch {
+    return null
+  }
+}
+
+settingsRoute('get', '/privacy', (restaurant) => getPrivacySettings(restaurant.id))
+settingsRoute('put', '/privacy', (restaurant, req) => savePrivacySettings(restaurant.id, req.body || {}))
+settingsRoute('post', '/privacy/search', async (restaurant, req) => searchGuest(restaurant.id, await optionalTenant(restaurant.id), req.body?.query))
+settingsRoute('post', '/privacy/erase', async (restaurant, req) => {
+  if (req.body?.confirm !== 'ERASE') throw new PrivacyError('confirm_required', 'Type ERASE to confirm.')
+  return eraseGuest(restaurant.id, await optionalTenant(restaurant.id), req.body?.query)
+})
+
+settingsRoute('get', '/data-export', (restaurant) => ({ datasets: exportCounts(restaurant.id), backup: backupStatus() }))
+router.get('/data-export/full.json', (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  res.setHeader('Content-Disposition', 'attachment; filename="iroas-export.json"')
+  res.json(exportJson(restaurant.id))
+})
+router.get('/data-export/:key.csv', (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  if (!EXPORTS[req.params.key]) return res.status(404).json({ success: false, error: 'Unknown export.' })
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+  res.setHeader('Content-Disposition', `attachment; filename="iroas-${req.params.key}.csv"`)
+  res.send('\uFEFF' + exportCsv(restaurant.id, req.params.key))
+})
+
+settingsRoute('get', '/billing', (restaurant) => billingOverview(restaurant.id))
+settingsRoute('post', '/billing/plan-request', (restaurant, req) => requestPlanChange(restaurant.id, req.user, req.body || {}))
+router.get('/billing/invoice/:id', (req, res) => {
+  const restaurant = getPosRestaurant(req, res)
+  if (!restaurant) return
+  try {
+    res.type('html').send(invoiceHtml(restaurant.id, req.params.id))
+  } catch (err) {
+    if (err instanceof BillingError) return res.status(err.status).json({ success: false, error: err.message })
+    throw err
   }
 })
 

@@ -30,7 +30,7 @@ export function DashboardLayout({
   const location = useLocation()
   const { user, logout, isAdmin, restaurantStatus: authRestaurantStatus, businessCategory } = useAuth()
   const toast = useToast()
-  const { displayRestaurant, restaurantStatus } = useRestaurant({
+  const { displayRestaurant, restaurantStatus, role: accessRole } = useRestaurant({
     enabled: !isAdmin && variant === 'owner',
   })
 
@@ -152,6 +152,9 @@ export function DashboardLayout({
           />
 
           <main className="content" id="top">
+            {variant === 'owner' && accessRole === 'accountant' ? (
+              <p className="access-banner" role="status">You have read-only access to {displayRestaurant}. Ask the owner if you need to change something.</p>
+            ) : null}
             {showApprovalGate ? (
               <div className="approval-gate" role="status">
                 <div className="approval-gate-card">

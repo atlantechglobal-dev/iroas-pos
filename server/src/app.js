@@ -43,6 +43,8 @@ export function createApp() {
   app.use('/api/auth/signup', authLimiter)
   app.use('/api/auth/forgot-password', authLimiter)
   app.use('/api/auth/google', authLimiter)
+  app.use('/api/auth/accept-invite', authLimiter)
+  app.use('/api/auth/invite', authLimiter)
 
   app.use('/api/webhooks', rateLimit({ windowMs: 60 * 1000, max: 120, message: 'Too many webhook calls.' }), webhookRoutes)
   app.use('/api/auth', authRoutes)

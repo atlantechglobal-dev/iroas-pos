@@ -12,8 +12,8 @@ function Settings() {
       label: 'Restaurant',
       items: [
         { icon: '🏬', title: 'Restaurant settings', desc: 'Hours, channels, ordering rules', route: '/restaurant-profile' },
-        { icon: '👥', title: 'Users & permissions', desc: 'Invite managers and set what they can see', soon: true },
-        { icon: '💳', title: 'Billing & plan', desc: 'Your plan, payments and invoices', soon: true },
+        { icon: '👥', title: 'Users & permissions', desc: 'Invite managers and set what they can see', route: '/settings/users' },
+        { icon: '💳', title: 'Billing & plan', desc: 'Your plan, payments and invoices', route: '/settings/billing' },
       ],
     },
     {
@@ -21,16 +21,15 @@ function Settings() {
       items: [
         { icon: '🔌', title: 'Integrations', desc: 'POS, online payments, delivery apps, email and WhatsApp', route: '/integrations' },
         { icon: '🔔', title: 'Notifications', desc: 'Orders, bookings and alerts', route: '/notifications' },
-        { icon: '🛡', title: 'Security', desc: 'Password, sign-in history and sessions', soon: true },
-        { icon: '🔑', title: 'API keys', desc: 'For developer integrations', soon: true },
+        { icon: '🛡', title: 'Security', desc: 'Password, two-step sign-in and sign-in history', route: '/settings/security' },
       ],
     },
     {
       label: 'Data & compliance',
       items: [
-        { icon: '🗄', title: 'Backup & export', desc: 'Download your data and see backups', soon: true },
-        { icon: '📋', title: 'Audit logs', desc: 'Who changed what, and when', soon: true },
-        { icon: '🔏', title: 'Data privacy (POPIA)', desc: 'Guest data requests and retention', soon: true },
+        { icon: '🗄', title: 'Backup & export', desc: 'Download your data and see backups', route: '/settings/backup' },
+        { icon: '📋', title: 'Audit logs', desc: 'Who changed what, and when', route: '/settings/audit' },
+        { icon: '🔏', title: 'Data privacy (POPIA)', desc: 'Guest data requests and retention', route: '/settings/privacy' },
       ],
     },
   ]

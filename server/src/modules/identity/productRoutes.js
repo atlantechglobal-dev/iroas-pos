@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { db } from '../../infra/db.js'
 import { requireAuth } from '../../middleware/auth.js'
+import { accessFor } from '../../services/team.js'
 import {
   appendProductEvent,
   buildPrefillFromIdentity,
@@ -16,6 +17,12 @@ import {
 
 const router = Router()
 router.use(requireAuth)
+router.use((req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') return next()
+  const access = accessFor(req.user?.id)
+  if (access && access.role !== 'owner') return res.status(403).json({ error: 'Only the restaurant owner can do this.', code: 'owner_only' })
+  next()
+})
 
 router.get('/', (req, res) => {
   const identity = getIdentityByUser(req.user.id)

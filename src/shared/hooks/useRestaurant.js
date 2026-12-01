@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { restaurantApi } from '@/shared/api/restaurantApi'
 
 const LABEL_KEY = 'iroas-restaurant-label'
-const memory = { name: '', status: '' }
+const memory = { name: '', status: '', role: 'owner' }
 
 function readStoredLabel() {
   try {
@@ -51,14 +51,15 @@ const FRESH_MS = 30000
 function loadRestaurant() {
   if (inflight) return inflight
   if (memory.name && Date.now() - fetchedAt < FRESH_MS) {
-    return Promise.resolve({ name: memory.name, status: memory.status })
+    return Promise.resolve({ name: memory.name, status: memory.status, role: memory.role })
   }
   inflight = restaurantApi
     .get()
-    .then(({ restaurant }) => {
+    .then(({ restaurant, access }) => {
       if (restaurant?.name) rememberLabel(restaurant.name, restaurant.status || '')
+      memory.role = access?.role || 'owner'
       fetchedAt = Date.now()
-      return { name: memory.name, status: restaurant?.status || memory.status || '' }
+      return { name: memory.name, status: restaurant?.status || memory.status || '', role: memory.role }
     })
     .finally(() => {
       inflight = null
@@ -69,6 +70,7 @@ function loadRestaurant() {
 export function useRestaurant({ enabled = true } = {}) {
   const [restaurantName, setRestaurantName] = useState(memory.name)
   const [restaurantStatus, setRestaurantStatus] = useState(memory.status)
+  const [role, setRole] = useState(memory.role)
   const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState(null)
 
@@ -85,6 +87,7 @@ export function useRestaurant({ enabled = true } = {}) {
         if (cancelled) return
         if (restaurant.name) setRestaurantName(restaurant.name)
         setRestaurantStatus(restaurant.status || '')
+        setRole(restaurant.role || 'owner')
         setError(null)
       })
       .catch((err) => {
@@ -103,6 +106,7 @@ export function useRestaurant({ enabled = true } = {}) {
   return {
     restaurantName,
     restaurantStatus,
+    role,
     displayRestaurant: restaurantName.trim() || 'Your restaurant',
     loading,
     error,

@@ -28,6 +28,9 @@ import {
 import { listBusinessCategories } from '../../services/businessCategories.js'
 import { sendSignupReviewEmails } from '../../services/onboardingMessaging.js'
 import { OAuth2Client } from 'google-auth-library'
+import { TeamError, acceptInvite, accessFor, describeInvite } from '../../services/team.js'
+import { recordAudit } from '../../services/tenantAudit.js'
+import { SecurityError, changePassword, recordLogin, securityOverview, setTwoFactor, signOutEverywhere, startTwoFactor, verifyTwoFactor } from '../../services/accountSecurity.js'
 
 const router = Router()
 const googleClient = new OAuth2Client()
@@ -366,7 +369,87 @@ router.post('/signup', async (req, res) => {
   }
 })
 
-router.post('/login', (req, res) => {
+/** Issues the session, or starts the email-code step when two-step sign-in is on. */
+async function finishSignIn(req, res, user, method) {
+  if (user.two_factor === 1) {
+    try {
+      const challenge = await startTwoFactor(user)
+      recordLogin(req, { userId: user.id, email: user.email, method, success: true, reason: 'code_sent' })
+      return res.json({ twoFactorRequired: true, ...challenge })
+    } catch (err) {
+      console.error('[auth:2fa] could not send code', err.message)
+      return res.status(503).json({ error: 'We could not email your sign-in code. Please try again in a minute.' })
+    }
+  }
+  recordLogin(req, { userId: user.id, email: user.email, method, success: true })
+  return res.json({ token: signToken(user), user: publicUser(user) })
+}
+
+router.post('/login/verify', (req, res) => {
+  try {
+    const user = verifyTwoFactor(req.body?.challengeId, req.body?.code)
+    recordLogin(req, { userId: user.id, email: user.email, method: 'code', success: true })
+    res.json({ token: signToken(user), user: publicUser(user) })
+  } catch (err) {
+    if (err instanceof SecurityError) return res.status(err.status).json({ error: err.message, code: err.code })
+    throw err
+  }
+})
+
+function auditSecurity(req, detail) {
+  const access = accessFor(req.user.id)
+  if (access) recordAudit({ restaurantId: access.restaurantId, user: req.user, ip: req.get('x-forwarded-for') || req.ip, action: { area: 'Security', detail } })
+}
+
+function securityRoute(handler) {
+  return (req, res) => {
+    try {
+      res.json(handler(req))
+    } catch (err) {
+      if (err instanceof SecurityError) return res.status(err.status).json({ error: err.message, code: err.code })
+      throw err
+    }
+  }
+}
+
+router.get('/security', requireAuth, securityRoute((req) => securityOverview(req.user.id)))
+router.post('/change-password', requireAuth, securityRoute((req) => {
+  const user = changePassword(req.user.id, req.body || {})
+  auditSecurity(req, 'Changed password')
+  return { ok: true, token: signToken(user) }
+}))
+router.post('/sign-out-everywhere', requireAuth, securityRoute((req) => {
+  const user = signOutEverywhere(req.user.id)
+  auditSecurity(req, 'Signed out of all other devices')
+  return { ok: true, token: signToken(user) }
+}))
+router.put('/two-factor', requireAuth, securityRoute((req) => {
+  setTwoFactor(req.user.id, { enabled: req.body?.enabled === true, password: req.body?.password })
+  auditSecurity(req, req.body?.enabled === true ? 'Turned on two-step sign-in' : 'Turned off two-step sign-in')
+  return securityOverview(req.user.id)
+}))
+
+router.get('/invite', (req, res) => {
+  try {
+    res.json(describeInvite(req.query.token))
+  } catch (err) {
+    if (err instanceof TeamError) return res.status(err.status).json({ error: err.message, code: err.code })
+    throw err
+  }
+})
+
+router.post('/accept-invite', (req, res) => {
+  try {
+    const user = acceptInvite(req.body?.token, req.body?.password)
+    recordLogin(req, { userId: user.id, email: user.email, method: 'invite', success: true })
+    res.json({ token: signToken(user), user: publicUser(user) })
+  } catch (err) {
+    if (err instanceof TeamError) return res.status(err.status).json({ error: err.message, code: err.code })
+    throw err
+  }
+})
+
+router.post('/login', async (req, res) => {
   const { email, password } = req.body || {}
   const normalizedEmail = normalizeEmail(email)
 
@@ -381,6 +464,7 @@ router.post('/login', (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(normalizedEmail)
 
   if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    recordLogin(req, { userId: user?.id || null, email: normalizedEmail, method: 'password', success: false, reason: 'wrong_password' })
     return res.status(401).json({ error: 'Invalid email or password.' })
   }
 
@@ -397,10 +481,7 @@ router.post('/login', (req, res) => {
     }
   }
 
-  res.json({
-    token: signToken(user),
-    user: publicUser(user),
-  })
+  return finishSignIn(req, res, user, 'password')
 })
 
 router.get('/google/config', (_req, res) => {
@@ -460,10 +541,7 @@ router.post('/google', async (req, res) => {
     }
   }
 
-  res.json({
-    token: signToken(user),
-    user: publicUser(user),
-  })
+  return finishSignIn(req, res, user, 'google')
 })
 
 router.get('/me', requireAuth, (req, res) => {

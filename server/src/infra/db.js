@@ -711,6 +711,66 @@ db.exec(`
   if (!cols.some((c) => c.name === 'ury_customer')) db.exec('ALTER TABLE ury_guest_orders ADD COLUMN ury_customer TEXT')
 }
 
+// Account security: token_version invalidates older sessions, two_factor = email code at sign-in.
+{
+  const cols = db.prepare('PRAGMA table_info(users)').all()
+  if (!cols.some((c) => c.name === 'token_version')) db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 0')
+  if (!cols.some((c) => c.name === 'two_factor')) db.exec('ALTER TABLE users ADD COLUMN two_factor INTEGER NOT NULL DEFAULT 0')
+  if (!cols.some((c) => c.name === 'password_changed_at')) db.exec('ALTER TABLE users ADD COLUMN password_changed_at TEXT')
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS login_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT,
+    method TEXT NOT NULL,
+    success INTEGER NOT NULL,
+    reason TEXT,
+    ip TEXT,
+    user_agent TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_login_events_user ON login_events(user_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS login_challenges (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS tenant_audit (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    actor_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    actor_email TEXT,
+    action TEXT NOT NULL,
+    area TEXT,
+    detail TEXT,
+    ip TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_tenant_audit_restaurant ON tenant_audit(restaurant_id, created_at DESC);
+
+  CREATE TABLE IF NOT EXISTS restaurant_members (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    restaurant_id INTEGER NOT NULL REFERENCES restaurants(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('manager', 'accountant')),
+    status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'disabled')),
+    invite_token_hash TEXT,
+    invite_expires_at TEXT,
+    invited_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (restaurant_id, user_id),
+    UNIQUE (user_id)
+  );
+`)
+
 // Extra URY branches of a restaurant (the primary branch stays in restaurant_integrations).
 // Each has its own URY login (sealed in credential_enc) because URY ties a user to one branch.
 db.exec(`

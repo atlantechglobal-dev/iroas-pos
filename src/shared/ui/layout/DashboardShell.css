@@ -1527,3 +1527,13 @@
   background: #eaf5db;
   color: #2f5310;
 }
+
+.dashboard-shell .access-banner {
+  margin: 0 0 16px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fff4e8;
+  color: #8a5313;
+  font-size: 13.5px;
+  font-weight: 600;
+}

@@ -83,25 +83,23 @@ const BusinessCategoriesSettings = lazy(
   () => import('@/features/platform-admin/PlatformAdmin/BusinessCategoriesSettings'),
 )
 const SettingsUsers = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsUsers })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsUsers })),
 )
 const SettingsBilling = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsBilling })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsBilling })),
 )
 const SettingsSecurity = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsSecurity })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsSecurity })),
 )
-const SettingsApiKeys = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsApiKeys })),
-)
+const AcceptInvite = lazy(() => import('@/features/auth/AcceptInvite/AcceptInvite'))
 const SettingsBackup = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsBackup })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsBackup })),
 )
 const SettingsAudit = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsAudit })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsAudit })),
 )
 const SettingsPrivacy = lazy(() =>
-  import('@/features/dashboard/Settings/SettingsPreview').then((m) => ({ default: m.SettingsPrivacy })),
+  import('@/features/dashboard/Settings/SettingsPages').then((m) => ({ default: m.SettingsPrivacy })),
 )
 const NotFound = lazy(() => import('@/features/system/NotFound/NotFound'))
 const Unauthorized = lazy(() => import('@/features/system/Unauthorized/Unauthorized'))
@@ -156,6 +154,7 @@ export function AppRoutes() {
         <Route path={ROUTES.FORGOT_PASSWORD} element={<PublicRoute><ForgotPassword /></PublicRoute>} />
         <Route path={ROUTES.ACCOUNT_RECOVERY} element={<PublicRoute><AccountRecovery /></PublicRoute>} />
         <Route path={ROUTES.NEW_PASSWORD} element={<PublicRoute><NewPassword /></PublicRoute>} />
+        <Route path="/accept-invite" element={<AcceptInvite />} />
         <Route path={ROUTES.PASSWORD_UPDATED} element={<PublicRoute><PasswordUpdated /></PublicRoute>} />
         <Route path={ROUTES.CREATE_ACCOUNT} element={<PublicRoute><CreateAccount /></PublicRoute>} />
         <Route path={ROUTES.ACCOUNT_THANKS} element={<PublicRoute><AccountThanks /></PublicRoute>} />
@@ -237,7 +236,7 @@ export function AppRoutes() {
         <Route path={ROUTES.SETTINGS_USERS} element={withProtection(SettingsUsers, LIVE_ONLY)} />
         <Route path={ROUTES.SETTINGS_BILLING} element={withProtection(SettingsBilling, LIVE_ONLY)} />
         <Route path={ROUTES.SETTINGS_SECURITY} element={withProtection(SettingsSecurity, LIVE_ONLY)} />
-        <Route path={ROUTES.SETTINGS_API_KEYS} element={withProtection(SettingsApiKeys, LIVE_ONLY)} />
+        <Route path={ROUTES.SETTINGS_API_KEYS} element={<Navigate to={ROUTES.SETTINGS} replace />} />
         <Route path={ROUTES.SETTINGS_BACKUP} element={withProtection(SettingsBackup, LIVE_ONLY)} />
         <Route path={ROUTES.SETTINGS_AUDIT} element={withProtection(SettingsAudit, LIVE_ONLY)} />
         <Route path={ROUTES.SETTINGS_PRIVACY} element={withProtection(SettingsPrivacy, LIVE_ONLY)} />

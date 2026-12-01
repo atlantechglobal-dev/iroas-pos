@@ -13,7 +13,9 @@ import '@/features/auth/Login/Login.css'
 function Login() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login, loginWithGoogle } = useAuth()
+  const { login, loginWithGoogle, verifyTwoFactor } = useAuth()
+  const [challenge, setChallenge] = useState(null)
+  const [code, setCode] = useState('')
   const toast = useToast()
   const redirectTo = location.state?.from
 
@@ -44,7 +46,8 @@ function Login() {
       setError('')
       try {
         const loggedInUser = await loginWithGoogle(idToken, redirectTo)
-        if (loggedInUser) toast.success('Signed in with Google.')
+        if (loggedInUser?.twoFactor) setChallenge(loggedInUser.twoFactor)
+        else if (loggedInUser) toast.success('Signed in with Google.')
       } catch (err) {
         const message = err.message || 'Google sign-in failed.'
         if (/not approved/i.test(message) || err.code === 'ACCOUNT_PENDING_APPROVAL') {
@@ -65,6 +68,25 @@ function Login() {
 
   const { gisHostRef, trigger: triggerGoogle } = useGoogleSignIn(handleGoogleIdToken)
 
+  const handleVerify = async (event) => {
+    event.preventDefault()
+    setError('')
+    setLoading(true)
+    try {
+      await verifyTwoFactor(challenge.challengeId, code, redirectTo)
+      toast.success('Signed in successfully.')
+    } catch (err) {
+      const message = err.message || 'That code did not work.'
+      setError(message)
+      if (err.code === 'code_expired' || err.code === 'too_many_attempts') {
+        setChallenge(null)
+        setCode('')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
     setError('')
@@ -80,8 +102,9 @@ function Login() {
     setFlash('')
 
     try {
-      await login({ email: email.trim(), password }, redirectTo)
-      toast.success('Signed in successfully.')
+      const result = await login({ email: email.trim(), password }, redirectTo)
+      if (result?.twoFactor) setChallenge(result.twoFactor)
+      else toast.success('Signed in successfully.')
     } catch (err) {
       const message = err.message || 'Unable to sign in.'
       if (/not approved/i.test(message) || err.code === 'ACCOUNT_PENDING_APPROVAL') {
@@ -190,6 +213,33 @@ function Login() {
             </div>
           ) : null}
 
+          {challenge ? (
+            <form onSubmit={handleVerify} className="login-2fa">
+              <div className="form-group">
+                <label htmlFor="login-code">SIGN-IN CODE</label>
+                <p className="login-context-note">We emailed a 6-digit code to {challenge.email}. It expires in 10 minutes.</p>
+                <div className="input-wrapper">
+                  <input
+                    id="login-code"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    autoFocus
+                    placeholder="123456"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/D/g, ''))}
+                  />
+                </div>
+              </div>
+              {error ? <p className="field-error">{error}</p> : null}
+              <button type="submit" className="signin-button" disabled={loading || code.length !== 6}>
+                {loading ? 'Checking…' : 'Verify and sign in'}
+              </button>
+              <button type="button" className="forgot" style={{ marginTop: 14 }} onClick={() => { setChallenge(null); setCode(''); setError('') }}>
+                Use a different account
+              </button>
+            </form>
+          ) : (
           <form onSubmit={handleSubmit}>
             {/* EMAIL */}
             <div className="form-group">
@@ -271,6 +321,7 @@ function Login() {
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
           </form>
+          )}
 
           {/* DIVIDER */}
           <div className="divider">

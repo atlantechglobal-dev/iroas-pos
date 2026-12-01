@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken'
+import { db } from '../infra/db.js'
 
 const JWT_SECRET = process.env.JWT_SECRET
 
@@ -10,12 +11,19 @@ export function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Not authenticated.' })
   }
 
+  let payload
   try {
-    req.user = jwt.verify(token, JWT_SECRET)
-    next()
+    payload = jwt.verify(token, JWT_SECRET)
   } catch {
     return res.status(401).json({ error: 'Invalid or expired session.' })
   }
+  // Sessions issued before a password change or "sign out everywhere" carry an older version.
+  const row = db.prepare('SELECT token_version FROM users WHERE id = ?').get(payload.id)
+  if (!row || (payload.tv ?? 0) !== row.token_version) {
+    return res.status(401).json({ error: 'Your session has ended. Please sign in again.' })
+  }
+  req.user = payload
+  next()
 }
 
 export function requireAdmin(req, res, next) {
@@ -38,7 +46,7 @@ export function requireStaff(req, res, next) {
 
 export function signToken(user) {
   return jwt.sign(
-    { id: user.id, email: user.email, name: user.name, role: user.role },
+    { id: user.id, email: user.email, name: user.name, role: user.role, tv: user.token_version ?? 0 },
     JWT_SECRET,
     { expiresIn: '7d' },
   )

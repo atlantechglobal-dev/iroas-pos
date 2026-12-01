@@ -8,6 +8,11 @@ export const authApi = {
   googleLogin: (idToken) =>
     apiRequest('/auth/google', { method: 'POST', body: { idToken }, auth: false }),
   me: () => apiRequest('/auth/me'),
+  verifyLogin: (challengeId, code) => apiRequest('/auth/login/verify', { method: 'POST', body: { challengeId, code }, auth: false }),
+  security: () => apiRequest('/auth/security'),
+  changePassword: (payload) => apiRequest('/auth/change-password', { method: 'POST', body: payload }),
+  signOutEverywhere: () => apiRequest('/auth/sign-out-everywhere', { method: 'POST', body: {} }),
+  setTwoFactor: (payload) => apiRequest('/auth/two-factor', { method: 'PUT', body: payload }),
   forgotPassword: (email) =>
     apiRequest('/auth/forgot-password', { method: 'POST', body: { email }, auth: false }),
   resetPassword: (token, password) =>

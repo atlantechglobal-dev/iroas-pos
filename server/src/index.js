@@ -2,6 +2,8 @@ import 'dotenv/config'
 import { requireEnv, port } from './config/env.js'
 import { createApp } from './app.js'
 import { startMessageJobWorker } from './services/reservationMessaging.js'
+import { startRetentionWorker } from './services/privacy.js'
+import { startBackupWorker } from './services/dataExport.js'
 import {
   ensureEmailSettingsBootstrapped,
   getPublicEmailSettings,
@@ -54,3 +56,5 @@ app.listen(PORT, async () => {
 })
 
 startMessageJobWorker({ intervalMs: 60_000 })
+startRetentionWorker()
+startBackupWorker()
